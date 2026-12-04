@@ -227,7 +227,7 @@
   .chip b { display: block; font-size: .76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chip .meta { font-size: .68rem; color: var(--muted); }
   .chip.vazio { opacity: .6; border-style: dashed; box-shadow: none; }
-  .banco { display: flex; justify-content: center; margin-top: 10px; }
+  .banco { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
 
   .times { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; margin: 16px 0; }
   .alerta { border: 3px solid var(--bad); padding: 12px 16px; }
@@ -261,6 +261,18 @@
 
   .banco-cobre { margin: 4px 0 12px; }
   .cobre-opcoes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  details.banco-cobre > summary { cursor: pointer; font-weight: 600; margin: 10px 0; }
+  /* v1.8: escolha de clubes (padrão/personalizado) e nome do bot no lobby */
+  .modo.sel { border-color: #ffe23a; }
+  .contador { margin: 18px 0 8px; }
+  .grade-clubes { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .clube-op { display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--surface); color: var(--text); border: 3px solid var(--border);
+    font: .85rem/1.2 Inter, sans-serif; text-align: left; cursor: pointer; min-width: 0; }
+  .clube-op img { width: 28px; height: 28px; object-fit: contain; flex: none; background: #f6f1e7; border-radius: 4px; padding: 2px; }
+  .clube-op span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clube-op.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface)); font-weight: 700; }
+  .clube-op:disabled { opacity: .45; cursor: default; }
+  .nome-bot { font: inherit; padding: 4px 6px; width: 16ch; max-width: 60%; background: var(--surface); color: var(--text); border: 2px solid var(--border); }
   .chip-cobre { display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 10px; background: var(--surface); border: 3px solid var(--border);
     padding: 8px 12px; text-align: left; }
   .chip-cobre small { grid-column: 1 / -1; font-size: .7rem; color: var(--muted); max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -365,12 +377,12 @@
   // Versão do jogo: único lugar onde ela é escrita. Aparece no canto da tela e vai no ?v= de cada
   // script — sem isso o navegador reaproveita o .js velho do cache por até 10 min (GitHub Pages manda
   // max-age=600) mesmo com este index.html novo. test.js confere que bate com o topo do CHANGELOG.md.
-  const VERSAO = '1.7';
+  const VERSAO = '1.8';
   try {
     const t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t;
     const g = localStorage.getItem('gramado'); if (g) document.documentElement.dataset.gramado = g;   // gramado da loja
   } catch {}
-  ['data.js', 'data-big6.js', 'logic.js', 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js',
+  ['data.js', 'data-big6.js', 'data-brasil.js', 'logic.js', 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js',
    'https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js', 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js', 'firebase-config.js', 'online.js', 'cassino.js', 'app.js']
     .forEach(src => {
       const s = document.createElement('script');

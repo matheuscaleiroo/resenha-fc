@@ -1,8 +1,11 @@
 # Resenha FC
 
-Draft às cegas, pra jogar com os amigos no mesmo aparelho (ou online, cada um no seu) ou contra bots. Dois modos:
+Draft às cegas, pra jogar com os amigos no mesmo aparelho (ou online, cada um no seu) ou contra bots. Três modos:
 - **G12**: os 12 grandes do Brasil. A roleta sorteia um clube por rodada e cada um escolhe **1** jogador dele.
+- **Série A (Brasileirão 2027)**: os 20 clubes da Série A 2027, 1 jogador de cada: 11 titulares e 9 reservas. No personalizado dá pra jogar com 12 a 20 clubes. No banco, cada vaga tem posição.
 - **Big Six**: Arsenal, Manchester City, Manchester United, Chelsea, Tottenham e Liverpool. 6 rodadas, e cada um escolhe **2** jogadores do clube sorteado.
+
+No G12 e no Brasileirão dá pra usar os clubes padrão ou montar a lista (**Personalizado**) com qualquer clube do jogo, inclusive rebaixados e o Big Six.
 
 Ninguém vê a escolha dos outros. Repetiu? Ninguém leva.
 Depois escolhe a tática (ataque, neutro ou defesa) e os times se enfrentam numa partida simulada pelos overalls.
@@ -28,7 +31,7 @@ Pra testar o offline: `python -m http.server` na pasta e abrir http://localhost:
 
 ## Desenvolvimento
 - `node test.js`: testa as regras (repetidos, reserva, simulação, bots).
-- `node tools/atualizar-elencos.js [g12|big6]`: baixa elencos e escudos atuais do Transfermarkt e gera `data.js` (G12) e/ou `data-big6.js` (Big Six).
+- `node tools/atualizar-elencos.js [g12|big6|brasil]`: baixa elencos e escudos atuais do Transfermarkt e gera `data.js` (G12), `data-big6.js` (Big Six) e/ou `data-brasil.js` (o resto da Série A e os rebaixados).
 - `node tools/balanceamento.js [n]`: joga milhares de drafts e partidas sem tela e compara o balanceamento dos modos (vitória dos bots, gols, zebras, repetidos).
 - Decisões, erros e o que não foi testado: [DECISOES.md](DECISOES.md). Plano mobile: [PLANO-MOBILE.md](PLANO-MOBILE.md).
 

@@ -50,13 +50,25 @@ function rngDe(semente) {
 const novaSemente = () => Math.floor(Math.random() * 2 ** 31);
 const embaralharCom = (a, rng) => a.map(x => [rng(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
 
-const novoTime = (nome, formacao) => {
-  const slots = [...FORMACOES[formacao].flat(), 'RES'];
-  return { nome, formacao, slots, escalacao: Array(slots.length).fill(null), reservaEm: null, tatica: 'neutro' };
+// Banco (v1.8). Com 1 reserva (G12, Big Six) é a vaga coringa 'RES' de sempre. Com mais (Brasileirão: 4 ou 9),
+// cada vaga tem posição, tirada da formação: 1 GOL + o resto espalhado na proporção das 10 posições de linha.
+// Isso já limita quantos de cada posição dá pra pegar: slotsLivres só aceita jogador da posição da vaga.
+// 4-3-3 com 4 reservas → GOL, ZAG, MEI, ATA; com 9 → GOL, LAT, LAT, ZAG, MEI, MEI, MEI, ATA, ATA.
+function banco(formacao, reservas = 1) {
+  if (reservas <= 1) return ['RES'];
+  const linha = FORMACOES[formacao].flat().filter(p => p !== 'GOL'), n = reservas - 1;
+  const vagas = Array.from({ length: n }, (_, k) => linha[Math.floor((k + 0.5) * linha.length / n)]);
+  return ['GOL', ...vagas.sort((a, b) => POSICOES.indexOf(a) - POSICOES.indexOf(b))];
+}
+
+const novoTime = (nome, formacao, reservas = 1) => {
+  const slots = [...FORMACOES[formacao].flat(), ...banco(formacao, reservas)];
+  return { nome, formacao, slots, escalacao: Array(slots.length).fill(null), reservas: {}, tatica: 'neutro' };
 };
+const vagasBanco = t => t.slots.map((_, i) => i).filter(i => i >= RES);
 
 const slotsLivres = (t, pos) =>
-  t.slots.map((_, i) => i).filter(i => !t.escalacao[i] && (t.slots[i] === pos || i === RES));
+  t.slots.map((_, i) => i).filter(i => !t.escalacao[i] && (t.slots[i] === pos || t.slots[i] === 'RES'));
 
 const ovrEfetivo = (t, i) => {
   const j = t.escalacao[i];
@@ -74,40 +86,61 @@ function resolverDuplicados(times) {
   return repetidos;
 }
 
-// Reserva em campo: troca o banco com o slot escolhido (quem estava lá, titular ou buraco, vai pro banco).
-// reservaEm = slot onde ela está jogando; RES = ficou no banco; null = ainda não decidido.
+// Reserva em campo: troca a vaga b do banco com o slot escolhido (quem estava lá, titular ou buraco, vai pro banco).
+// t.reservas[b] = slot onde o reserva da vaga b está jogando; b = ficou no banco; sem chave = ainda não decidido.
 // Trocar duas vezes desfaz, então mudar de ideia é: desfaz a troca anterior e faz a nova.
-function moverReserva(t, slot) {
-  const troca = s => { [t.escalacao[s], t.escalacao[RES]] = [t.escalacao[RES], t.escalacao[s]]; };
-  if (t.reservaEm != null) troca(t.reservaEm);
-  t.reservaEm = t.escalacao[RES] ? slot : RES;   // sem reserva (foi repetida), nada se move
-  troca(t.reservaEm);
+function moverReserva(t, slot, b = RES) {
+  const troca = s => { [t.escalacao[s], t.escalacao[b]] = [t.escalacao[b], t.escalacao[s]]; };
+  if (t.reservas[b] != null) troca(t.reservas[b]);
+  t.reservas[b] = t.escalacao[b] ? slot : b;   // sem reserva (foi repetida), nada se move
+  troca(t.reservas[b]);
 }
-const jogadorReserva = t => t.escalacao[t.reservaEm ?? RES];
+const jogadorReserva = (t, b = RES) => t.escalacao[t.reservas[b] ?? b];
 
-// Onde a reserva PODE jogar (v1.6): banco sempre; se abriu buraco (repetido), só nos buracos — ninguém
-// que está na posição certa sai; time completo, só no lugar do titular da mesma posição dela.
-function opcoesReserva(t) {
-  const r = jogadorReserva(t);
-  if (!r) return [RES];
-  const dono = i => (i === t.reservaEm ? t.escalacao[RES] : t.escalacao[i]);   // quem está no slot sem a reserva
-  const campo = t.slots.map((_, i) => i).filter(i => i !== RES);
-  const buracos = campo.filter(i => !dono(i));
-  return [RES, ...(buracos.length ? buracos : campo.filter(i => t.slots[i] === r.pos))];
+// Quem está no slot i sem contar os reservas que entraram (o titular trocado foi pra vaga do banco).
+const donoDoSlot = (t, i) => {
+  const b = vagasBanco(t).find(v => v !== i && t.reservas[v] === i);
+  return b != null ? t.escalacao[b] : t.escalacao[i];
+};
+
+// Onde o reserva da vaga b PODE jogar (v1.6): banco sempre; se abriu buraco (repetido), só nos buracos — ninguém
+// que está na posição certa sai; time completo, só no lugar do titular da mesma posição dele.
+// Slot onde já entrou outro reserva não conta (v1.8).
+function opcoesReserva(t, b = RES) {
+  const r = jogadorReserva(t, b);
+  if (!r) return [b];
+  const deOutro = new Set(vagasBanco(t).filter(v => v !== b && t.reservas[v] != null && t.reservas[v] !== v).map(v => t.reservas[v]));
+  const campo = t.slots.map((_, i) => i).filter(i => i < RES && !deOutro.has(i));
+  const buracos = campo.filter(i => !donoDoSlot(t, i));
+  return [b, ...(buracos.length ? buracos : campo.filter(i => t.slots[i] === r.pos))];
 }
 
-// Sugestão (e escolha dos bots): o buraco onde a reserva perde menos overall; sem buraco, fica no banco.
-function reservaPadrao(t) {
-  const r = t.escalacao[RES];
-  const buracos = t.slots.map((_, i) => i).filter(i => i !== RES && !t.escalacao[i]);
-  if (!r || !buracos.length) return RES;
-  return buracos.sort((x, y) => penalidade(r.pos, t.slots[x]) - penalidade(r.pos, t.slots[y]) || x - y)[0];
+// Sugestão (e escolha dos bots), com todos os reservas ainda no banco: cada buraco recebe o reserva que perde
+// menos overall nele, sem usar o mesmo reserva duas vezes; quem sobra fica no banco. Devolve { vaga: slot }.
+function sugestaoReservas(t) {
+  const buracos = t.slots.map((_, i) => i).filter(i => i < RES && !t.escalacao[i]);
+  const pares = vagasBanco(t).filter(b => t.escalacao[b]).flatMap(b => buracos.map(i => [b, i]))
+    .sort(([b1, i1], [b2, i2]) => penalidade(t.escalacao[b1].pos, t.slots[i1]) - penalidade(t.escalacao[b2].pos, t.slots[i2]) || i1 - i2 || b1 - b2);
+  const sug = Object.fromEntries(vagasBanco(t).map(b => [b, b])), usado = new Set();
+  pares.forEach(([b, i]) => { if (sug[b] === b && !usado.has(i)) { sug[b] = i; usado.add(i); } });
+  return sug;
+}
+const reservaPadrao = (t, b = RES) => sugestaoReservas(t)[b];
+
+// Aplica onde cada reserva joga (escolhas = { vaga: slot }, da tela de tática ou da sala). Escolha que não vale
+// mais (sala antiga, conflito com outro reserva) cai na sugestão, e se nem ela couber, no banco.
+function aplicarReservas(t, escolhas = {}) {
+  const sug = sugestaoReservas(t);
+  vagasBanco(t).forEach(b => {
+    const ok = s => s != null && opcoesReserva(t, b).includes(s);
+    moverReserva(t, ok(escolhas[b]) ? escolhas[b] : ok(sug[b]) ? sug[b] : b, b);
+  });
 }
 
 function forca(t) {
   const media = a => a.reduce((x, y) => x + y, 0) / a.length;
   const v = i => (t.escalacao[i] ? ovrEfetivo(t, i) : t.vazio ?? VAZIO);
-  const idx = pos => t.slots.map((p, i) => (pos.includes(p) && i !== RES ? i : -1)).filter(i => i >= 0);
+  const idx = pos => t.slots.map((p, i) => (pos.includes(p) && i < RES ? i : -1)).filter(i => i >= 0);
   const goleiro = idx(['GOL']).map(v);
   return {
     geral: Math.round(media(idx(POSICOES).map(v))),
@@ -153,7 +186,7 @@ function escolhaDoBot(t, clube, futuros, nivel, jaEscolhidos = [], rng = Math.ra
   }
   // referência: com k vagas abertas na posição, o k-ésimo melhor que ainda pode vir dos próximos clubes
   // (cada clube pode render até porClube jogadores dessa posição)
-  const vagas = pos => t.slots.filter((p, i) => p === pos && i !== RES && !t.escalacao[i]).length;
+  const vagas = pos => t.slots.filter((p, i) => p === pos && i < RES && !t.escalacao[i]).length;
   const referencia = pos => futuros.flatMap(c => {
     const ovrs = c.jogadores.filter(j => j.pos === pos).map(j => j.ovr).sort((a, b) => b - a);
     return Array.from({ length: porClube }, (_, k) => ovrs[k] ?? 0);
@@ -166,7 +199,7 @@ function escolhaDoBot(t, clube, futuros, nivel, jaEscolhidos = [], rng = Math.ra
   const nota = ({ j, i }) => {
     if (nivel === 'impossivel' && jaEscolhidos.includes(j.id)) return -Infinity;
     let n = (j.ovr - referencia(j.pos)) * peso[j.pos];
-    if (i === RES) n = n * 0.3 - 0.5;                     // banco só conta se alguém repetir
+    if (i >= RES) n = n * 0.3 - 0.5;                     // banco só conta se alguém repetir
     if (nivel === 'dificil' && j.ovr === craque) n -= 0.6;
     return n + (rng() - 0.5) * 2 * ruido;
   };
@@ -174,7 +207,7 @@ function escolhaDoBot(t, clube, futuros, nivel, jaEscolhidos = [], rng = Math.ra
   const melhor = opcoes[notas.indexOf(Math.max(...notas))];
   if (nivel !== 'impossivel') return melhor;
   // sabotagem: se alguém pegou um jogador bem melhor que a minha melhor opção, copio e ninguém leva
-  const alvo = opcoes.filter(o => o.i !== RES && jaEscolhidos.includes(o.j.id))
+  const alvo = opcoes.filter(o => o.i < RES && jaEscolhidos.includes(o.j.id))
     .sort((a, b) => b.j.ovr * peso[b.j.pos] - a.j.ovr * peso[a.j.pos])[0];
   const ganho = o => o.j.ovr * peso[o.j.pos];
   return alvo && ganho(alvo) - ganho(melhor) > SABOTAGEM ? alvo : melhor;
@@ -216,4 +249,5 @@ if (typeof module !== 'undefined') module.exports = {
   FORMACOES, RES, POSICOES, VAZIO, PENALIDADE, TATICAS, NIVEIS, BONUS_BOT, penalidade,
   rngDe, novaSemente, embaralharCom, escolhaDoBot, taticaDoBot, novoTime, slotsLivres,
   ovrEfetivo, resolverDuplicados, moverReserva, jogadorReserva, opcoesReserva, reservaPadrao, forca, simular,
+  banco, vagasBanco, sugestaoReservas, aplicarReservas, donoDoSlot,
 };

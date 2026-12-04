@@ -96,9 +96,10 @@ async function abrirNovidades(todas = false) {
 
 // ---------- pedaços ----------
 const modoAtual = () => modoDe(S.modo);
-const rodadaAtual = () => modoAtual().clubes.length - S.restantes.length + 1;
+// S.clubes = clubes desta partida local (padrão ou personalizado, já no tamanho certo; ver clubesDoJogo)
+const rodadaAtual = () => S.clubes.length - S.restantes.length + 1;
 const cabecalhoRodada = () =>
-  `<div class="rodada"><span>${modoAtual().nome} · Rodada ${rodadaAtual()}/${modoAtual().clubes.length}</span><span>${S.clube ? CLUBE[S.clube].nome : ''}</span></div>`;
+  `<div class="rodada"><span>${modoAtual().nome} · Rodada ${rodadaAtual()}/${S.clubes.length}</span><span>${S.clube ? CLUBE[S.clube].nome : ''}</span></div>`;
 // Bandeiras desenhadas em SVG: emoji de bandeira não aparece no Windows (vira "BR") e a da
 // Inglaterra é emoji de subdivisão, que quase nenhum sistema mostra.
 const BANDEIRAS = {
@@ -156,19 +157,29 @@ const opcoesTatica = (t, fn) => `<div class="taticas">${Object.entries(TATICAS).
 // Onde a reserva joga (v1.6, regras em opcoesReserva): abriu buraco → só nos buracos; time completo →
 // só no lugar do titular da mesma posição. Cada opção mostra quanto ele perde ali (−0 na posição dele);
 // o overall só aparece quando não é às cegas.
+// v1.8: um painel por vaga do banco (Brasileirão tem 4 ou 9); fn é chamada com (slot, vaga).
 function painelReserva(t, fn, oculto) {
-  const r = jogadorReserva(t);
-  if (!r) return '<p class="dica">Sem reserva no banco (ou ela foi repetida e saiu).</p>';
-  const dono = i => (i === t.reservaEm ? t.escalacao[RES] : t.escalacao[i]);
-  const ops = opcoesReserva(t).filter(i => i !== RES)
+  const comReserva = vagasBanco(t).filter(b => jogadorReserva(t, b));
+  if (!comReserva.length) return '<p class="dica">Sem reserva no banco (ou ela foi repetida e saiu).</p>';
+  if (comReserva.length === 1) return painelDeUmReserva(t, comReserva[0], fn, oculto);
+  // banco grande: fica aberto só quem já está em campo ou pode cobrir um buraco; o resto (só troca com titular
+  // da mesma posição) fica recolhido, senão são 9 painéis na tela
+  const importa = b => (t.reservas[b] ?? b) !== b || opcoesReserva(t, b).some(i => i !== b && !donoDoSlot(t, i));
+  const abertos = comReserva.filter(importa), fechados = comReserva.filter(b => !importa(b));
+  return abertos.map(b => painelDeUmReserva(t, b, fn, oculto)).join('') + (fechados.length
+    ? `<details class="banco-cobre"><summary>Trocar titular por reserva (${fechados.length} no banco)</summary>${fechados.map(b => painelDeUmReserva(t, b, fn, oculto)).join('')}</details>` : '');
+}
+function painelDeUmReserva(t, b, fn, oculto) {
+  const r = jogadorReserva(t, b);
+  const ops = opcoesReserva(t, b).filter(i => i !== b)
     .sort((x, y) => penalidade(r.pos, t.slots[x]) - penalidade(r.pos, t.slots[y]) || x - y);
-  const buraco = ops.some(i => !dono(i));
+  const buraco = ops.some(i => !donoDoSlot(t, i));
   const op = (i, pos, valor, legenda) => `
-    <button class="chip-cobre${(t.reservaEm ?? RES) === i ? ' sel' : ''}" aria-pressed="${(t.reservaEm ?? RES) === i}" onclick="${fn}(${i})">
+    <button class="chip-cobre${(t.reservas[b] ?? b) === i ? ' sel' : ''}" aria-pressed="${(t.reservas[b] ?? b) === i}" onclick="${fn}(${i}, ${b})">
       <span class="pos">${pos}</span><b>${valor}</b><small>${legenda}</small></button>`;
   const perda = i => { const p = penalidade(r.pos, t.slots[i]); return p ? `−${p}` : 'sem perda'; };
   const valor = i => (oculto ? perda(i) : `${r.ovr - penalidade(r.pos, t.slots[i])}`);
-  const legenda = i => [dono(i) ? `sai ${esc(dono(i).nome)}` : 'vaga aberta', oculto ? '' : perda(i)].filter(Boolean).join(' · ');
+  const legenda = i => [donoDoSlot(t, i) ? `sai ${esc(donoDoSlot(t, i).nome)}` : 'vaga aberta', oculto ? '' : perda(i)].filter(Boolean).join(' · ');
   const dica = buraco ? 'Abriu buraco no time: o reserva pode entrar numa posição vazia. Fora da posição dele, perde overall.'
     : ops.length ? 'Time completo: o reserva só pode trocar com o titular da mesma posição.'
     : 'Time completo e sem titular da posição dele nessa formação: o reserva fica no banco.';
@@ -176,7 +187,7 @@ function painelReserva(t, fn, oculto) {
     <h3>Reserva: ${esc(r.nome)} ${mini(r.clube)} <small class="dica">${r.pos}${oculto ? '' : ` · ${r.ovr}`}</small></h3>
     <p class="dica">${dica}</p>
     <div class="cobre-opcoes">
-      ${op(RES, 'Banco', '—', 'fica de fora')}
+      ${op(b, 'Banco', '—', 'fica de fora')}
       ${ops.map(i => op(i, t.slots[i], valor(i), legenda(i))).join('')}
     </div></div>`;
 }
@@ -185,15 +196,15 @@ function campo(t, oculto) {
   const chip = i => {
     const j = t.escalacao[i];
     if (!j) return `<div class="chip vazio"><span class="pos">${t.slots[i]}</span><b>—</b></div>`;
-    const fora = i !== RES && j.pos !== t.slots[i];
+    const fora = i < RES && j.pos !== t.slots[i];
     const ovr = oculto ? (fora ? `?? −${penalidade(j.pos, t.slots[i])}` : '??') : fora ? `${ovrEfetivo(t, i)} <s>${j.ovr}</s>` : j.ovr;
-    const entrou = i !== RES && i === t.reservaEm ? ' ↺' : '';   // reserva que entrou em campo
+    const entrou = i < RES && Object.values(t.reservas).includes(i) ? ' ↺' : '';   // reserva que entrou em campo
     return `<div class="chip${fora ? ' fora' : ''}" ${fora ? `title="${j.pos} jogando de ${t.slots[i]}: −${penalidade(j.pos, t.slots[i])}"` : ''}>
       <span class="pos">${t.slots[i]}${fora ? ` ⚠ ${j.pos}` : ''}${entrou}</span><b>${esc(j.nome)}</b><span class="meta">${mini(j.clube)} ${ovr}</span></div>`;
   };
   let i = 0;
   const linhas = FORMACOES[t.formacao].map(l => `<div class="linha">${l.map(() => chip(i++)).join('')}</div>`);
-  return `<div class="campo">${linhas.join('')}</div><div class="banco">${chip(RES)}</div>`;
+  return `<div class="campo">${linhas.join('')}</div><div class="banco">${vagasBanco(t).map(chip).join('')}</div>`;
 }
 
 // ---------- menu e setup ----------
@@ -212,8 +223,8 @@ function telaMenu() {
     <p class="pisca">ESCOLHA O MODO</p>
     <nav class="menu-opcoes" aria-label="Modos de jogo">
       <button class="op ativo" onclick="telaModo('g12')"><b>${bandeira('br')}<span>G12</span></b><small>12 grandes do Brasil · 1 por clube</small></button>
+      <button class="op" onclick="telaModo('brasileirao')"><b>${bandeira('br')}<span>SÉRIE A</span></b><small>Brasileirão 2027 · 20 clubes ou de 12 a 20</small></button>
       <button class="op" onclick="telaModo('big6')"><b>${bandeira('eng')}<span>BIG SIX</span></b><small>6 grandes da Inglaterra · 2 por clube</small></button>
-      <button class="op" disabled><b>EM BREVE</b><small>novos modos vindo aí</small></button>
     </nav>
     <div class="menu-extra">
       <button class="link-novidades" onclick="telaConta()">${CONTA.perfil ? `👤 ${esc(CONTA.perfil.nome)} · 🪙 ${CONTA.perfil.moedasLocal} · 💎 ${CONTA.perfil.moedasOnline}` : '👤 ENTRAR / CRIAR CONTA'}</button>
@@ -425,10 +436,78 @@ function telaModo(modo = S.modo) {
     <h2>${bandeira(m.bandeira)} ${m.nome} · Onde vai ser a resenha?</h2>
     <p class="dica">${m.resumo}</p>
     <div class="modos">
-      <button class="modo" onclick="telaSetup()"><h2>📱 Local</h2><p>Todo mundo no mesmo aparelho, passando de mão em mão. Dá pra jogar contra bots.</p></button>
+      <button class="modo" onclick="telaClubes('local')"><h2>📱 Local</h2><p>Todo mundo no mesmo aparelho, passando de mão em mão. Dá pra jogar contra bots.</p></button>
       <button class="modo" onclick="telaOnlineMenu()"><h2>🌐 Online</h2><p>Cada um no seu aparelho, sincronizado: mesma roleta, mesma revelação e mesmos jogos pra todo mundo.</p></button>
     </div>
   </section>`;
+}
+
+// ---------- clubes do jogo: padrão ou personalizado (v1.8) ----------
+// ESCOLHA[modo] = { rodadas, lista }: lista null = padrão (todos os clubes do modo); senão os ids que a pessoa
+// marcou, e rodadas = quantos ela quer (Brasileirão: 12 a 20). Vale pro local e pra sala que a pessoa criar, e fica
+// guardada enquanto a página estiver aberta.
+const ESCOLHA = {};
+const faixaDe = m => m.faixa ?? [m.clubes.length, m.clubes.length];
+const escolhaDe = modo => (ESCOLHA[modo] ??= { rodadas: modoDe(modo).clubes.length, lista: null });
+const clubesDoJogo = modo => (escolhaDe(modo).lista ?? modoDe(modo).clubes.map(c => c.id)).slice();
+const reservasTxt = n => { const r = n * modoDe(SO.modo).porClube - RES; return `11 titulares + ${r} ${r > 1 ? 'reservas' : 'reserva'}`; };
+
+// destino: 'local' (→ setup) ou 'online' (→ criar sala). Modo sem personalizado (Big Six) passa direto.
+function telaClubes(destino) {
+  const modo = SO.modo, m = modoDe(modo), e = escolhaDe(modo);
+  const seguir = destino === 'local' ? 'telaSetup()' : 'telaCriarSala()';
+  if (!m.personalizavel) return destino === 'local' ? telaSetup() : telaCriarSala();
+  const lista = e.lista, cheio = lista && lista.length >= e.rodadas;
+  const clube = id => {
+    const sel = lista?.includes(id);
+    return `<button class="clube-op${sel ? ' sel' : ''}" aria-pressed="${!!sel}" ${!sel && cheio ? 'disabled' : ''} onclick="marcarClube('${id}', '${destino}')">
+      <img src="${CLUBE[id].escudo}" alt=""><span>${CLUBE[id].nome}</span></button>`;
+  };
+  $app.innerHTML = `
+  <section class="tela">
+    <button class="voltar" onclick="${destino === 'local' ? 'telaModo()' : 'telaOnlineMenu()'}">← ${destino === 'local' ? m.nome : 'Online'}</button>
+    <h2>${bandeira(m.bandeira)} ${m.nome} · Quais clubes?</h2>
+    <div class="modos">
+      <button class="modo${lista ? '' : ' sel'}" aria-pressed="${!lista}" onclick="escolhaDe(SO.modo).lista = null; telaClubes('${destino}')">
+        <h2>${lista ? '' : '✓ '}Padrão</h2><p>${m.clubes.length} clubes (${reservasTxt(m.clubes.length)}): ${m.clubes.map(c => c.nome).join(', ')}.</p></button>
+      <button class="modo${lista ? ' sel' : ''}" aria-pressed="${!!lista}" onclick="personalizarClubes('${destino}')">
+        <h2>${lista ? '✓ ' : ''}Personalizado</h2><p>Você escolhe ${faixaDe(m)[0] < faixaDe(m)[1] ? `quantos clubes quer (de ${faixaDe(m)[0]} a ${faixaDe(m)[1]}) e quais` : `os ${e.rodadas} clubes`}, entre todos os do jogo: Série A, rebaixados e o resto do mundo.</p></button>
+    </div>
+    ${lista ? `
+      ${faixaDe(m)[0] < faixaDe(m)[1] ? `<h3>Quantos clubes <small class="dica">(${reservasTxt(e.rodadas)})</small></h3>
+      <div class="formacoes">${Array.from({ length: faixaDe(m)[1] - faixaDe(m)[0] + 1 }, (_, k) => faixaDe(m)[0] + k).map(n =>
+        `<button class="btn${n === e.rodadas ? '' : ' sec'}" aria-pressed="${n === e.rodadas}" onclick="escolherRodadas(${n}, '${destino}')">${n}</button>`).join('')}</div>` : ''}
+      <p class="contador"><b>${lista.length}/${e.rodadas}</b> clubes marcados</p>
+      <div class="acoes">
+        <button class="btn sec" onclick="completarClubes('${destino}')" ${cheio ? 'disabled' : ''}>🎲 Completar sorteando</button>
+        <button class="btn sec" onclick="escolhaDe(SO.modo).lista = []; telaClubes('${destino}')" ${lista.length ? '' : 'disabled'}>Limpar</button>
+      </div>
+      ${GRUPOS_CLUBES.map(g => `<h3>${g.nome}</h3>${g.dica ? `<p class="dica">${g.dica}</p>` : ''}<div class="grade-clubes">${g.ids.map(clube).join('')}</div>`).join('')}` : ''}
+    <div class="acoes acao-fixa"><button class="btn" onclick="${seguir}" ${lista && !cheio ? 'disabled' : ''}>${lista && !cheio ? `Marque mais ${e.rodadas - lista.length}` : 'Continuar'}</button></div>
+  </section>`;
+}
+function escolherRodadas(n, destino) {
+  const e = escolhaDe(SO.modo);
+  e.rodadas = n;
+  if (e.lista) e.lista = e.lista.slice(0, n);
+  telaClubes(destino);
+}
+// Personalizado começa com os clubes do padrão (dá pra só trocar um ou outro).
+function personalizarClubes(destino) {
+  const e = escolhaDe(SO.modo);
+  e.lista ??= modoDe(SO.modo).clubes.map(c => c.id).slice(0, e.rodadas);
+  telaClubes(destino);
+}
+function marcarClube(id, destino) {
+  const e = escolhaDe(SO.modo);
+  e.lista = e.lista.includes(id) ? e.lista.filter(x => x !== id) : e.lista.length < e.rodadas ? [...e.lista, id] : e.lista;
+  telaClubes(destino);
+}
+function completarClubes(destino) {
+  const e = escolhaDe(SO.modo);
+  const resto = embaralhar(Object.keys(CLUBE).filter(id => !e.lista.includes(id)));
+  e.lista = [...e.lista, ...resto.slice(0, e.rodadas - e.lista.length)];
+  telaClubes(destino);
 }
 
 function lerParticipantes() {
@@ -444,7 +523,7 @@ function telaSetup() {
   const ps = S.participantes, cheio = ps.length >= 6;
   $app.innerHTML = `
   <section class="tela">
-    <button class="voltar" onclick="telaModo()">← ${modoAtual().nome}</button>
+    <button class="voltar" onclick="${modoAtual().personalizavel ? "telaClubes('local')" : 'telaModo()'}">← ${modoAtual().personalizavel ? 'Clubes' : modoAtual().nome}</button>
     <h2>${bandeira(modoAtual().bandeira)} ${modoAtual().nome} · Quem vai jogar?</h2>
     <p class="dica">Todo mundo no mesmo aparelho: na sua vez, os outros não olham. Bots escolhem sozinhos.</p>
     <details class="dica"><summary>Como os bots jogam</summary>
@@ -486,12 +565,13 @@ function escolherFormacao(f) { S.participantes = lerParticipantes(); S.formacao 
 
 function iniciar(participantes = lerParticipantes(), formacao = S.formacao) {
   const nomes = participantes.map(p => p.nome);
+  const clubes = clubesDoJogo(S.modo), reservas = clubes.length * modoAtual().porClube - RES, vazio = vazioDe(clubes);
   const times = participantes.map((p, i) => ({
-    ...novoTime(nomes.indexOf(p.nome) < i ? `${p.nome} ${i + 1}` : p.nome, formacao), bot: p.bot, vazio: modoAtual().vazio,
+    ...novoTime(nomes.indexOf(p.nome) < i ? `${p.nome} ${i + 1}` : p.nome, formacao, reservas), bot: p.bot, vazio,
   }));
   // humanos primeiro: o bot impossível precisa ver o que eles escolheram
   const ordem = [...times.keys()].sort((a, b) => !!times[a].bot - !!times[b].bot);
-  S = { modo: S.modo, participantes, formacao, times, ordem, restantes: modoAtual().clubes.map(c => c.id), picks: [] };
+  S = { modo: S.modo, participantes, formacao, times, ordem, clubes, restantes: clubes.slice(), picks: [] };
   telaRoleta();
 }
 
@@ -592,7 +672,7 @@ function telaEscolha(sel) {
     ja.length ? ` Você já pegou ${ja.map(id => esc(c.jogadores.find(x => x.id === id).nome)).join(', ')} deste clube.` : ''}</p>`;
   if (j) {
     const livres = slotsLivres(t, j.pos);
-    const tit = livres.find(i => i !== RES), res = livres.find(i => i === RES);
+    const tit = livres.find(i => i < RES), res = livres.find(i => i >= RES);
     acao = `<div class="acoes acao-fixa">
       ${tit !== undefined ? `<button class="btn" onclick="confirmar(${sel}, ${tit})">Escalar ${esc(j.nome)} (${j.pos})</button>` : ''}
       ${res !== undefined ? `<button class="btn${tit !== undefined ? ' sec' : ''}" onclick="confirmar(${sel}, ${res})">${esc(j.nome)} pro banco</button>` : ''}
@@ -636,7 +716,7 @@ function telaOnlineMenu() {
     <h2>${bandeira(modoDe(SO.modo).bandeira)} ${modoDe(SO.modo).nome} · Jogar online</h2>
     <p class="dica">Cada um no seu aparelho, mas sincronizado: todo mundo vê a mesma roleta, a mesma revelação e os mesmos jogos, no mesmo momento.</p>
     <div class="modos">
-      <button class="modo" onclick="telaCriarSala()"><h2>Criar sala</h2><p>Você escolhe a formação e as opções, e manda o código pros seus amigos.</p></button>
+      <button class="modo" onclick="telaClubes('online')"><h2>Criar sala</h2><p>Você escolhe a formação e as opções, e manda o código pros seus amigos.</p></button>
       <button class="modo" onclick="telaEntrarSala()"><h2>Entrar em sala</h2><p>Alguém já criou? Entra com o código.</p></button>
     </div>
   </section>`;
@@ -649,7 +729,7 @@ function telaCriarSala(nomeAtual) {
   const nome = nomeAtual ?? CONTA.perfil?.nome ?? lerPref('nomeOnline') ?? '';
   $app.innerHTML = `
   <section class="tela">
-    <button class="voltar" onclick="telaOnlineMenu()">← Online</button>
+    <button class="voltar" onclick="${modoDe(SO.modo).personalizavel ? "telaClubes('online')" : 'telaOnlineMenu()'}">← ${modoDe(SO.modo).personalizavel ? 'Clubes' : 'Online'}</button>
     <h2>Criar sala · ${modoDe(SO.modo).nome}</h2>
     <div class="nomes"><input id="oNome" maxlength="16" placeholder="Seu nome" value="${esc(nome)}"></div>
     <h3>Formação (igual pra todos)</h3>
@@ -672,7 +752,7 @@ async function criarSalaClique() {
   salvarPref('nomeOnline', nome);
   $('oBtn').disabled = true;
   try {
-    const codigo = await criarSalaOnline(nome, SO.formacao, SO.cego, SO.velocidade, SO.modo || 'g12', meuVisual());
+    const codigo = await criarSalaOnline(nome, SO.formacao, SO.cego, SO.velocidade, SO.modo || 'g12', meuVisual(), clubesDoJogo(SO.modo || 'g12'));
     telaSalaCriada(codigo);
   } catch (e) { $('oErro').textContent = '⚠ ' + e.message; $('oBtn').disabled = false; }
 }
@@ -709,7 +789,7 @@ function telaEntrarSala(codigoAtual, nomeAtual) {
       <input id="oCodigo" maxlength="4" placeholder="Código (ex: ABCD)" style="text-transform:uppercase" value="${esc(codigo)}">
       <input id="oNome" maxlength="16" placeholder="Seu nome" value="${esc(nome)}">
     </div>
-    <p class="dica">Modo (G12 ou Big Six), às cegas e velocidade já vêm decididos por quem criou a sala.</p>
+    <p class="dica">Modo, clubes, às cegas e velocidade já vêm decididos por quem criou a sala.</p>
     <p class="dica" id="oErro"></p>
     <button class="btn" id="oBtn" onclick="entrarSalaClique()">Entrar</button>
   </section>`;
@@ -780,9 +860,13 @@ function telaLobbyOnline() {
   <section class="tela centro">
     <p class="dica">Sala <b>${esc(SO.codigo)}</b> · manda esse código pros seus amigos</p>
     <h2 class="grande">Sala de espera</h2>
-    <ul class="espera-lista">${participantes.map(p => `<li>${p.bot ? '🤖' : '👤'} ${nomeEnfeitado(p.nome, p.visual)}${tituloDe(p.visual)}${
+    <ul class="espera-lista">${participantes.map((p, k) => `<li>${p.bot ? '🤖' : '👤'} ${souAnfitriao && NIVEIS[p.bot]
+      ? `<input class="nome-bot" maxlength="16" aria-label="Nome do bot" value="${esc(p.nome)}" onchange="renomearBotClique(${k}, this.value)">`
+      : nomeEnfeitado(p.nome, p.visual)}${tituloDe(p.visual)}${
       p.reforco ? ' <span class="bonus">⚡ Reforço +1</span>' : ''}${p.olheiro ? ' <span class="bonus">🔍 Olheiro</span>' : ''}</li>`).join('')}</ul>
-    <p class="dica">${bandeira(modoDe(sala.modo).bandeira)} ${modoDe(sala.modo).nome} · ${sala.formacao} · ${sala.cego ? '🙈 às cegas' : '👀 overalls visíveis'} · ${NOME_VELOCIDADE[sala.velocidade]}</p>
+    ${souAnfitriao && participantes.some(p => p.bot) ? '<p class="dica">Toque no nome de um bot pra trocar.</p>' : ''}
+    <p class="dica">${sala.clubesOrdem.slice().sort((a, b) => CLUBE[a].nome.localeCompare(CLUBE[b].nome)).map(mini).join(' ')}</p>
+    <p class="dica">${bandeira(modoDe(sala.modo).bandeira)} ${modoDe(sala.modo).nome} · ${sala.clubesOrdem.length} clubes · ${sala.formacao} · ${sala.cego ? '🙈 às cegas' : '👀 overalls visíveis'} · ${NOME_VELOCIDADE[sala.velocidade]}</p>
     ${vantagens.length ? `<div class="acoes centralizado">${vantagens.join('')}</div>` : ''}
     ${souAnfitriao ? `
       <div class="acoes centralizado">${Object.keys(NIVEIS).map(n => `<button class="btn sec" onclick="adicionarBotClique('${n}')">+ ${NIVEIS[n]} 🤖</button>`).join('')}</div>
@@ -791,6 +875,11 @@ function telaLobbyOnline() {
   </section>`;
 }
 async function adicionarBotClique(nivel) { await adicionarBotOnline(SO.codigo, nivel); }
+// k = posição na lista da sala (o id vem da sala, que qualquer um escreve: não vai pro HTML)
+async function renomearBotClique(k, nome) {
+  const [id, p] = Object.entries(SO.sala.participantes)[k] || [];
+  if (p && NIVEIS[p.bot]) await renomearBotOnline(SO.codigo, id, p.bot, nome);
+}
 // gasta o item da conta e marca no participante; a sala redesenha sozinha pra todo mundo
 async function ativarVantagemClique(id, campo) {
   if (SO.sala.estado === 'lobby' && await usarItem(id)) await marcarVantagemOnline(SO.codigo, campo);
@@ -798,7 +887,7 @@ async function ativarVantagemClique(id, campo) {
 async function comecarDraftClique() { await iniciarDraftOnline(SO.codigo); }
 
 // ---------- draft (rodada a rodada, roleta ao vivo) ----------
-const meuTimeParcial = sala => timeDaSala(sala.participantes[meuId()], sala.formacao, sala.modo);
+const meuTimeParcial = sala => timeDaSala(sala.participantes[meuId()], sala.formacao, sala.modo, sala.clubesOrdem);
 
 function telaRoletaVivaOnline() {
   const sala = SO.sala, alvo = sala.clubesOrdem[sala.rodadaAtual];
@@ -836,7 +925,7 @@ function telaEscolherRodadaOnline(sel) {
     ja.length ? ` Você já pegou ${ja.map(id => esc(jogadorPorId(id).nome)).join(', ')} deste clube.` : ''}</p>`;
   if (sel != null) {
     const j = c.jogadores[sel], livres = slotsLivres(meuTime, j.pos);
-    const tit = livres.find(i => i !== RES), res = livres.find(i => i === RES);
+    const tit = livres.find(i => i < RES), res = livres.find(i => i >= RES);
     acao = `<div class="acoes acao-fixa">
       ${tit !== undefined ? `<button class="btn" onclick="confirmarPickOnline(${sel}, ${tit})">Escalar ${esc(j.nome)} (${j.pos})</button>` : ''}
       ${res !== undefined ? `<button class="btn${tit !== undefined ? ' sec' : ''}" onclick="confirmarPickOnline(${sel}, ${res})">${esc(j.nome)} pro banco</button>` : ''}
@@ -908,7 +997,7 @@ function telaRevelacaoOnline() {
       <div class="carta${conta[x.pick.jogador] > 1 ? ' repetido' : ''}" style="animation-delay:${k * passo}s">
         <small>${x.p.bot ? '🤖 ' : ''}${nomeEnfeitado(x.p.nome, x.p.visual)}</small>
         <b>${esc(j.nome)}</b>
-        <span>${x.pick.slot === RES ? 'Banco' : slotsFormacao[x.pick.slot]}${sala.cego ? '' : ` · ${j.ovr}`}</span>
+        <span>${x.pick.slot >= RES ? 'Banco' : slotsFormacao[x.pick.slot]}${sala.cego ? '' : ` · ${j.ovr}`}</span>
         ${conta[x.pick.jogador] > 1 ? `<em style="animation-delay:${picks.length * passo}s">REPETIDO</em>` : ''}
       </div>`; }).join('')}</div>
     <p class="veredito" style="animation-delay:${picks.length * passo}s">${bateu ? '💥 Bateram! Ninguém leva.' : 'Cada um na sua.'}</p>
@@ -928,9 +1017,12 @@ async function irPraTaticaClique() { await iniciarTaticaOnline(SO.codigo); }
 // próprio re-render do clique — por isso a tática nunca saía do Neutro no online.
 function telaEscolhaTaticaOnline() {
   const meu = montarTimesOnline(SO.sala)[meuId()];
-  if (SO.escolhaTatica?.codigo !== SO.codigo) SO.escolhaTatica = { codigo: SO.codigo, tatica: 'neutro', reservaEm: meu.reservaEm };
+  if (SO.escolhaTatica?.codigo !== SO.codigo) SO.escolhaTatica = { codigo: SO.codigo, tatica: 'neutro', reservas: { ...meu.reservas } };
   meu.tatica = SO.escolhaTatica.tatica;
-  moverReserva(meu, SO.escolhaTatica.reservaEm);
+  // montarTimesOnline já pôs as reservas na sugestão: desfaz e aplica a escolha desta tela
+  vagasBanco(meu).forEach(b => moverReserva(meu, b, b));
+  meu.reservas = {};
+  aplicarReservas(meu, SO.escolhaTatica.reservas);
   $app.innerHTML = `
   <section class="tela">
     <h2>${esc(meu.nome)}: qual vai ser a postura?</h2>
@@ -941,9 +1033,9 @@ function telaEscolhaTaticaOnline() {
   </section>`;
 }
 function escolherTaticaOnline(k) { SO.escolhaTatica.tatica = k; telaEscolhaTaticaOnline(); }
-function escolherReservaOnline(slot) { SO.escolhaTatica.reservaEm = slot; telaEscolhaTaticaOnline(); }
+function escolherReservaOnline(slot, b) { SO.escolhaTatica.reservas[b] = slot; telaEscolhaTaticaOnline(); }
 async function confirmarTaticaOnline() {
-  await salvarTaticaOnline(SO.codigo, SO.escolhaTatica.tatica, SO.escolhaTatica.reservaEm);
+  await salvarTaticaOnline(SO.codigo, SO.escolhaTatica.tatica, SO.escolhaTatica.reservas);
   SO.sala.participantes[meuId()].taticaPronto = true;   // atualização local otimista
   roteirarOnline();
 }
@@ -980,14 +1072,14 @@ function registrarTabelaOnline(A, B, [ga, gb]) {
 }
 
 function montarTimesOnline(sala) {
-  const times = Object.fromEntries(Object.entries(sala.participantes).map(([id, p]) => [id, Object.assign(timeDaSala(p, sala.formacao, sala.modo), { _id: id })]));
+  const times = Object.fromEntries(Object.entries(sala.participantes).map(([id, p]) => [id, Object.assign(timeDaSala(p, sala.formacao, sala.modo, sala.clubesOrdem), { _id: id })]));
   const todos = Object.values(times);
   resolverDuplicados(todos);
   // reserva: onde a pessoa mandou na tela de tática; sem escolha gravada (bots), o buraco que dói menos
   // (escolha fora das regras da 1.6 — sala antiga — cai na sugestão)
   todos.forEach(t => {
-    const em = sala.participantes[t._id].reservaEm;
-    moverReserva(t, opcoesReserva(t).includes(em) ? em : reservaPadrao(t));
+    const p = sala.participantes[t._id];
+    aplicarReservas(t, p.reservas ?? (p.reservaEm != null ? { [RES]: p.reservaEm } : {}));   // reservaEm: sala de antes da 1.8
   });
   todos.forEach(t => { if (t.bot) t.tatica = taticaDoBot(t, todos); });
   return times;
@@ -1092,13 +1184,13 @@ function telaFinalOnline() {
 
 // ---------- revelação ----------
 function telaSuspense() {
-  S.fila = embaralhar(modoAtual().clubes.map(c => c.id));
+  S.fila = embaralhar(S.clubes);
   S.revelados = 0;
   $app.innerHTML = `
   <section class="tela centro">
     <div class="misterio" aria-hidden="true">?</div>
     <h2 class="grande">Hora da verdade</h2>
-    <p>${modoAtual().clubes.length} rodadas, ${S.times.length} times montados no escuro.<br>Quem bateu de frente com quem?</p>
+    <p>${S.clubes.length} rodadas, ${S.times.length} times montados no escuro.<br>Quem bateu de frente com quem?</p>
     <div class="acoes centralizado">
       <button class="btn" onclick="telaRevelaClube()">Revelar um por um</button>
       <button class="btn sec" onclick="telaTimes()">Revelar tudo de uma vez</button>
@@ -1122,7 +1214,7 @@ function telaRevelaClube() {
       <div class="carta${conta[p.j.id] > 1 ? ' repetido' : ''}" style="animation-delay:${k * passo}s">
         <small>${nomeTime(p.time)}</small>
         <b>${esc(p.j.nome)}</b>
-        <span>${p.slot === RES ? 'Banco' : p.time.slots[p.slot]}${opcoes.cego ? '' : ` · ${p.j.ovr}`}</span>
+        <span>${p.slot >= RES ? 'Banco' : p.time.slots[p.slot]}${opcoes.cego ? '' : ` · ${p.j.ovr}`}</span>
         ${conta[p.j.id] > 1 ? `<em style="animation-delay:${picks.length * passo}s">REPETIDO</em>` : ''}
       </div>`).join('')}</div>
     <p class="veredito" style="animation-delay:${picks.length * passo}s">${bateu ? '💥 Bateram! Ninguém leva.' : 'Cada um na sua.'}</p>
@@ -1135,8 +1227,8 @@ function telaRevelaClube() {
 
 function telaTimes() {
   const repetidos = resolverDuplicados(S.times);
-  S.times.forEach(t => moverReserva(t, reservaPadrao(t)));   // sugestão; cada humano muda na tática
-  const temFora = S.times.some(t => t.escalacao.some((j, i) => j && i !== RES && j.pos !== t.slots[i]));
+  S.times.forEach(t => aplicarReservas(t));   // sugestão; cada humano muda na tática
+  const temFora = S.times.some(t => t.escalacao.some((j, i) => j && i < RES && j.pos !== t.slots[i]));
   $app.innerHTML = `
   <section class="tela">
     <h2>Os times</h2>
@@ -1187,7 +1279,7 @@ function telaEscolhaTatica() {
 }
 
 function escolherTatica(k) { S.times[S.humanosTatica[S.vezTaticaIdx]].tatica = k; telaEscolhaTatica(); }
-function escolherReserva(slot) { moverReserva(S.times[S.humanosTatica[S.vezTaticaIdx]], slot); telaEscolhaTatica(); }
+function escolherReserva(slot, b) { moverReserva(S.times[S.humanosTatica[S.vezTaticaIdx]], slot, b); telaEscolhaTatica(); }
 function confirmarTatica() { S.vezTaticaIdx++; proximaTatica(); }
 
 // ---------- jogos ----------

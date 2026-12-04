@@ -10,6 +10,7 @@ const L = require('../logic.js');
 const raiz = path.join(__dirname, '..');
 eval(fs.readFileSync(path.join(raiz, 'data.js'), 'utf8').replace('const CLUBES', 'globalThis.CLUBES'));
 eval(fs.readFileSync(path.join(raiz, 'data-big6.js'), 'utf8').replace('const CLUBES_BIG6', 'globalThis.CLUBES_BIG6'));
+eval(fs.readFileSync(path.join(raiz, 'data-brasil.js'), 'utf8').replace('const CLUBES_BR', 'globalThis.CLUBES_BR'));
 Object.assign(global, { RES: L.RES, NIVEIS: L.NIVEIS, novoTime: L.novoTime, embaralharCom: L.embaralharCom, escolhaDoBot: L.escolhaDoBot });
 global.localStorage = { getItem: () => null, setItem() {} };
 const O = require('../online.js');
@@ -20,10 +21,14 @@ const formacoes = Object.keys(L.FORMACOES);
 const pct = x => `${(100 * x).toFixed(0)}%`.padStart(4);
 
 // participantes: [{ nome, cabeca: nível usado pra escolher, bot: nível do bônus ou null }]
-function draft(modo, participantes, formacao) {
+// cen = [modo, rodadas]: o Brasileirão roda com 20 (11 + 9 reservas) e com 15 (11 + 4, 5 clubes sorteados ficam de fora)
+const CENARIOS = [['g12', 12], ['big6', 6], ['brasileirao', 20], ['brasileirao', 15]];
+const rotulo = ([m, n]) => (m === 'brasileirao' ? `br${n}` : m).padEnd(4);
+function draft([modo, rodadas], participantes, formacao) {
   const { clubes, porClube } = O.MODOS[modo];
-  const times = participantes.map(p => Object.assign(L.novoTime(p.nome, formacao), { bot: p.bot, cabeca: p.cabeca, vazio: O.MODOS[modo].vazio }));
-  const ordem = embaralhar(clubes);
+  const ordem = embaralhar(clubes).slice(0, rodadas);
+  const reservas = O.reservasDe(ordem.map(c => c.id), modo), vazio = O.vazioDe(ordem.map(c => c.id));
+  const times = participantes.map(p => Object.assign(L.novoTime(p.nome, formacao, reservas), { bot: p.bot, cabeca: p.cabeca, vazio }));
   ordem.forEach((clube, r) => {
     const futuros = ordem.slice(r + 1), escolhidos = [];
     for (const t of times) {   // humanos vêm primeiro na lista, como no jogo
@@ -32,9 +37,9 @@ function draft(modo, participantes, formacao) {
     }
   });
   const repetidos = L.resolverDuplicados(times);
-  const buracos = times.reduce((s, t) => s + t.escalacao.filter((j, i) => i !== L.RES && !j).length, 0);
-  times.forEach(t => L.moverReserva(t, L.reservaPadrao(t)));
-  const aindaBuraco = times.reduce((s, t) => s + t.escalacao.filter((j, i) => i !== L.RES && !j).length, 0);
+  const buracos = times.reduce((s, t) => s + t.escalacao.filter((j, i) => i < L.RES && !j).length, 0);
+  times.forEach(t => L.aplicarReservas(t));
+  const aindaBuraco = times.reduce((s, t) => s + t.escalacao.filter((j, i) => i < L.RES && !j).length, 0);
   times.forEach(t => { t.tatica = L.taticaDoBot(t, times); });
   return { times, repetidos: repetidos.length, buracos, aindaBuraco };
 }
@@ -76,17 +81,16 @@ console.log(`${N} drafts por cenário (humano × bot, 1 contra 1, formações al
 for (const humano of ['dificil', 'medio']) {
   console.log(`Humano ${humano === 'dificil' ? 'esperto' : 'casual'} contra cada bot — % de vitória do BOT (empates) · gols/jogo · OVR humano × bot`);
   for (const nivel of Object.keys(L.NIVEIS)) {
-    const linha = ['g12', 'big6'].map(m => {
-      const x = cenario(m, humano, nivel);
-      return `${m.padEnd(4)} ${pct(x.bot)} (${pct(x.empate)}) · ${x.gols.toFixed(2)} · ${x.ovrH.toFixed(1)}×${x.ovrB.toFixed(1)}`;
-    });
-    console.log(`  ${L.NIVEIS[nivel].padEnd(10)} ${linha.join('   |   ')}`);
+    for (const c of CENARIOS) {
+      const x = cenario(c, humano, nivel);
+      console.log(`  ${L.NIVEIS[nivel].padEnd(10)} ${rotulo(c)} ${pct(x.bot)} (${pct(x.empate)}) · ${x.gols.toFixed(2)} · ${x.ovrH.toFixed(1)}×${x.ovrB.toFixed(1)}`);
+    }
   }
   console.log();
 }
 console.log('Grupo de 4 humanos casuais, liga entre eles:');
-for (const m of ['g12', 'big6']) {
-  const x = grupo(m);
-  console.log(`  ${m.padEnd(4)} repetidos/draft ${x.rep.toFixed(2)} · buracos ${x.bur.toFixed(2)} → ${x.sobra.toFixed(2)} depois da reserva · ` +
+for (const c of CENARIOS) {
+  const x = grupo(c);
+  console.log(`  ${rotulo(c)} repetidos/draft ${x.rep.toFixed(2)} · buracos ${x.bur.toFixed(2)} → ${x.sobra.toFixed(2)} depois da reserva · ` +
     `diferença de OVR entre melhor e pior ${x.spread.toFixed(1)} · gols/jogo ${x.gols.toFixed(2)} · zebra ${pct(x.zebra)}`);
 }

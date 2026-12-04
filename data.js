@@ -1,4 +1,4 @@
-// GERADO por tools/atualizar-elencos.js g12 em 2026-11-05 (elencos do Transfermarkt): os 12 grandes do Brasil.
+// GERADO por tools/atualizar-elencos.js g12 em 2026-12-04 (elencos do Transfermarkt): os 12 grandes do Brasil.
 // Overall = estimativa pelo valor de mercado + bônus de veterano. Pode editar à mão, mas rodar o script de novo sobrescreve.
 // Uma linha por jogador: POSIÇÃO OVERALL Nome   (posições: GOL LAT ZAG MEI ATA)
 const CLUBES = [
@@ -69,7 +69,6 @@ const CLUBES = [
     LAT 66 Fabrizio Angileri
     LAT 65 Léo Mana
     ZAG 75 João Pedro Tchoca
-    ZAG 73 Iago Machado
     ZAG 70 André Ramalho
     ZAG 70 Gabriel Paulista
     ZAG 69 Gustavo Henrique
@@ -188,7 +187,7 @@ const CLUBES = [
     ZAG 79 Thiago Silva
     ZAG 76 Juan Pablo Freytes
     ZAG 75 Julián Millán
-    ZAG 74 Ignácio
+    ZAG 75 Ignácio
     ZAG 73 Jemmes
     ZAG 71 Igor Rabello
     MEI 82 Martinelli
@@ -201,7 +200,7 @@ const CLUBES = [
     MEI 55 Luis Fernando
     MEI 55 Yago Ferreira
     ATA 80 John Kennedy
-    ATA 78 Jefferson Savarino
+    ATA 79 Jefferson Savarino
     ATA 78 Agustín Canobbio
     ATA 77 Riquelme
     ATA 77 Rodrigo Castillo
@@ -275,6 +274,7 @@ const CLUBES = [
     MEI 70 Domingos Andrade
     MEI 68 Wallace Davi
     MEI 67 Edenilson
+    MEI 65 Kauan Lindes
     ATA 81 Álvaro Montoro
     ATA 78 Arthur Cabral
     ATA 77 Matheus Martins
@@ -282,7 +282,6 @@ const CLUBES = [
     ATA 75 Hakim Ziyech
     ATA 72 Tiquinho Soares
     ATA 71 Kadir Barría
-    ATA 71 Lucas Emanuel
     ATA 70 Lucas Villalba
     ATA 70 Danilo (ATA)
     ATA 68 Kauan Toledo` },
@@ -295,7 +294,7 @@ const CLUBES = [
     LAT 71 Pedro Gabriel
     LAT 70 Caio Paulista
     LAT 70 Diego Caito
-    LAT 68 João Pedro
+    LAT 69 João Pedro
     LAT 65 Marcos Rocha
     ZAG 76 Gustavo Martins
     ZAG 73 Wallace

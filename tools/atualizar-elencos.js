@@ -1,5 +1,5 @@
 // Gera os arquivos de elenco (data.js, data-big6.js) e escudos/ a partir do elenco atual no Transfermarkt.
-// Uso: node tools/atualizar-elencos.js [g12|big6]   (Node 18+; sem argumento, atualiza os dois)
+// Uso: node tools/atualizar-elencos.js [g12|big6|brasil]   (Node 18+; sem argumento, atualiza todos)
 // Cada modo tem o próprio arquivo, pra atualizar um não mexer no outro.
 const fs = require('fs');
 const path = require('path');
@@ -35,6 +35,24 @@ const MODOS = {
       [631, 'CHE', 'Chelsea', '#034694'],
       [148, 'TOT', 'Tottenham', '#132257'],
       [31, 'LIV', 'Liverpool', '#C8102E'],
+    ],
+  },
+  // v1.8: o resto da Série A 2027 (os outros 10 vêm do G12) + os rebaixados de 2026 que não estão no G12
+  brasil: {
+    arquivo: 'data-brasil.js', constante: 'CLUBES_BR', descricao: 'o resto da Série A 2027 e os rebaixados de 2026',
+    clubes: [
+      [3876, 'MIR', 'Mirassol', '#F5C400'],
+      [10010, 'BAH', 'Bahia', '#0057A8'],
+      [8793, 'RBB', 'Bragantino', '#D71920'],
+      [2125, 'VIT', 'Vitória', '#C8102E'],
+      [679, 'CAP', 'Athletico-PR', '#B5121B'],
+      [776, 'CFC', 'Coritiba', '#00543C'],
+      [37474, 'NOV', 'Novorizontino', '#E8B800'],
+      [10492, 'JUV', 'Juventude', '#00843D'],
+      [5677, 'VIL', 'Vila Nova', '#D71920'],
+      [10870, 'FOR', 'Fortaleza', '#0033A0'],
+      [10997, 'REM', 'Remo', '#002D72'],
+      [17776, 'CHA', 'Chapecoense', '#00843D'],
     ],
   },
 };

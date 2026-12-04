@@ -64,7 +64,7 @@ assert.equal(L.reservaPadrao(E), latE);
 const F = time('F', 'f', 75);
 F.escalacao[L.RES] = null;
 L.moverReserva(F, 0);
-assert.equal(F.reservaEm, L.RES);
+assert.equal(F.reservas[L.RES], L.RES);
 assert.equal(F.escalacao[0].id, 'f0');
 
 // tática: ofensivo tira de defesa e põe em ataque (saldo zero), defensivo o contrário, neutro não altera
@@ -91,6 +91,7 @@ assert(vitorias > 1500, `forte venceu só ${vitorias}/2000`);
 // bots com os elencos reais: preenchem os 12 slots; impossível só repete de propósito (titular, sabotagem); nível alto monta time melhor
 eval(require('fs').readFileSync(__dirname + '/data.js', 'utf8').replace('const CLUBES', 'globalThis.CLUBES'));
 eval(fs.readFileSync(__dirname + '/data-big6.js', 'utf8').replace('const CLUBES_BIG6', 'globalThis.CLUBES_BIG6'));
+eval(fs.readFileSync(__dirname + '/data-brasil.js', 'utf8').replace('const CLUBES_BR', 'globalThis.CLUBES_BR'));
 
 // online.js é script clássico (sem require/import): expõe as funções puras como globais, que é o
 // que ele espera encontrar (CLUBES, novoTime, RES etc. já são globais pelas linhas acima/por L).
@@ -170,11 +171,12 @@ assert.equal(L.taticaDoBot(pior, [pior, base]), 'defensivo');
 
 // elencos (G12 e Big Six): posições válidas, overall dentro da régua, ids únicos no jogo todo, e
 // gente suficiente em cada posição pra qualquer formação (o Big Six tira 2 por clube)
-const todosClubes = [...CLUBES, ...CLUBES_BIG6];
+const todosClubes = [...CLUBES, ...CLUBES_BIG6, ...CLUBES_BR];
 assert.equal(new Set(todosClubes.map(c => c.id)).size, todosClubes.length, 'sigla de clube repetida entre os modos');
 const todosIds = todosClubes.flatMap(c => c.jogadores.map(j => j.id));
 assert.equal(new Set(todosIds).size, todosIds.length, 'jogador repetido (mesmo id) em algum elenco');
 assert.equal(CLUBES.length, 12, 'G12 devia ter 12 clubes');
+assert.equal(CLUBES_BR.length, 12, 'data-brasil.js: 10 da Série A 2027 + Remo e Chapecoense');
 assert.deepStrictEqual(CLUBES_BIG6.map(c => c.id).sort(), ['ARS', 'CHE', 'LIV', 'MCI', 'MUN', 'TOT'], 'Big Six: clubes errados');
 for (const c of todosClubes) {
   for (const j of c.jogadores) {
@@ -233,6 +235,73 @@ for (let k = 0; k < 200; k++) {
   t.slots.forEach((_, i) => { if (i !== L.RES && Math.random() < 0.15) t.escalacao[i] = null; });
   assert.ok(L.opcoesReserva(t).includes(L.reservaPadrao(t)), 'reservaPadrao fora das opções');
 }
+
+// ---------- v1.8: banco por posição, Brasileirão, clubes personalizados ----------
+// banco: 1 reserva = coringa; 4 e 9 = 1 GOL + linha na proporção da formação, sempre dentro da formação
+assert.deepStrictEqual(L.banco('4-3-3', 1), ['RES']);
+assert.deepStrictEqual(L.banco('4-3-3', 4), ['GOL', 'ZAG', 'MEI', 'ATA']);
+assert.deepStrictEqual(L.banco('4-3-3', 9), ['GOL', 'LAT', 'LAT', 'ZAG', 'MEI', 'MEI', 'MEI', 'ATA', 'ATA']);
+for (const f of Object.keys(L.FORMACOES)) for (let n = 2; n <= 9; n++) {
+  const b = L.banco(f, n), campo = L.FORMACOES[f].flat();
+  assert.equal(b.length, n, `${f} ${n}`);
+  assert.equal(b.filter(p => p === 'GOL').length, 1, `${f} ${n}: 1 goleiro no banco`);
+  assert.ok(b.every(p => campo.includes(p)), `${f} ${n}: posição do banco que a formação não tem`);
+  const t = L.novoTime('x', f, n);
+  assert.equal(t.slots.length, 11 + n);
+  // limite por posição: quantos GOL cabem = 1 em campo + 1 no banco
+  assert.equal(L.slotsLivres(t, 'GOL').length, 2, `${f} ${n}: limite de goleiros`);
+}
+// várias reservas: cada buraco recebe o reserva que perde menos, sem usar o mesmo duas vezes; desfazer volta tudo
+const BR = L.novoTime('B', '4-3-3', 4);
+BR.escalacao = BR.slots.map((p, i) => j('b' + i, p, 75));
+const zagB = BR.slots.indexOf('ZAG'), ataB = BR.slots.indexOf('ATA'), benchZag = BR.slots.lastIndexOf('ZAG'), benchAta = BR.slots.lastIndexOf('ATA');
+BR.escalacao[zagB] = null; BR.escalacao[ataB] = null;
+const sug = L.sugestaoReservas(BR);
+assert.equal(sug[benchZag], zagB, 'zagueiro reserva devia cobrir o buraco da zaga');
+assert.equal(sug[benchAta], ataB, 'atacante reserva devia cobrir o buraco do ataque');
+assert.equal(new Set(Object.values(sug).filter(v => v < L.RES)).size, 2);
+const antes = BR.escalacao.map(x => x?.id);
+L.aplicarReservas(BR);
+assert.equal(BR.escalacao[zagB].id, 'b' + benchZag);
+assert.equal(BR.escalacao[ataB].id, 'b' + benchAta);
+assert.ok(!L.opcoesReserva(BR, BR.slots.indexOf('GOL', L.RES)).includes(zagB), 'slot já ocupado por outro reserva não é opção');
+L.vagasBanco(BR).forEach(b => L.moverReserva(BR, b, b));
+assert.deepStrictEqual(BR.escalacao.map(x => x?.id), antes, 'mandar todo mundo pro banco devia desfazer tudo');
+// escolha inválida (slot de outro reserva) cai na sugestão / banco, nunca põe dois no mesmo lugar
+BR.reservas = {};
+L.aplicarReservas(BR, { [benchZag]: zagB, [benchAta]: zagB });
+assert.equal(BR.escalacao[zagB].id, 'b' + benchZag);
+assert.equal(BR.escalacao[ataB].id, 'b' + benchAta, 'escolha em conflito devia cair na sugestão');
+
+// Brasileirão: 20 clubes da Série A 2027, sem os rebaixados; grupos do personalizado cobrem todos os clubes uma vez
+const ids20 = O.MODOS.brasileirao.clubes.map(c => c.id);
+assert.equal(new Set(ids20).size, 20);
+assert.ok(!['BOT', 'INT', 'REM', 'CHA'].some(id => ids20.includes(id)), 'rebaixado no Brasileirão 2027');
+assert.ok(['NOV', 'JUV', 'VIL', 'FOR'].every(id => ids20.includes(id)), 'faltou quem subiu');
+const doGrupo = O.GRUPOS_CLUBES.flatMap(g => g.ids);
+assert.deepStrictEqual(doGrupo.slice().sort(), Object.keys(O.CLUBE).sort(), 'grupos do personalizado devem ter todos os clubes, uma vez');
+assert.equal(O.vazioDe(CLUBES.map(c => c.id)), 50, 'vazio do G12 continua 50');
+assert.equal(O.MODOS.g12.vazio, 50);
+assert.ok(O.MODOS.big6.vazio > 55 && O.MODOS.brasileirao.vazio < 50, JSON.stringify([O.MODOS.big6.vazio, O.MODOS.brasileirao.vazio]));
+// bots preenchem tudo com 15 e 20 rodadas, em todo nível e formação, e ninguém fica fora de posição no banco
+for (const n of [12, 13, 15, 17, 20]) for (const nivel of Object.keys(L.NIVEIS)) for (const formacao of Object.keys(L.FORMACOES)) {
+  const ordem = ids20.slice().sort(() => Math.random() - 0.5).slice(0, n);
+  const { t, picks: pb } = O.draftarBotOnline({ nome: 'B', bot: nivel }, ordem, formacao);
+  assert.equal(t.slots.length, n, `${n} ${nivel} ${formacao}: tamanho do time`);
+  assert(t.escalacao.every(Boolean), `Brasileirão ${n} ${nivel} ${formacao}: slot vazio`);
+  assert(t.escalacao.every((x, i) => x.pos === t.slots[i] || t.slots[i] === 'RES'), `Brasileirão ${n} ${nivel} ${formacao}: fora de posição`);
+  const volta = O.timeDaSala({ nome: 'B', picks: pb }, formacao, 'brasileirao', ordem);
+  assert.deepStrictEqual(volta.escalacao.map(x => x.id), t.escalacao.map(x => x.id), 'timeDaSala não reconstruiu o time do Brasileirão');
+  assert.equal(volta.vazio, O.vazioDe(ordem));
+}
+// personalizado com clubes ingleses no G12: 12 rodadas, 1 por clube, banco coringa
+const mistura = [...CLUBES.slice(0, 10), ...CLUBES_BIG6.slice(0, 2)].map(c => c.id);
+const { t: tm } = O.draftarBotOnline({ nome: 'M', bot: 'medio' }, mistura, '4-4-2');
+assert.equal(tm.slots.length, 12);
+assert.equal(tm.slots[L.RES], 'RES');
+assert.equal(O.reservasDe(mistura, 'g12'), 1);
+assert.equal(O.reservasDe(ids20, 'brasileirao'), 9);
+assert.equal(O.reservasDe(ids20.slice(0, 15), 'brasileirao'), 4);
 
 // v1.6: moedas por colocação; 6º só com ponto; local só 1 pessoa + 2 bots ou mais; online 3+
 assert.deepStrictEqual([1, 2, 3, 4, 5].map(l => O.premioDaColocacao(l, 0)), [10, 5, 4, 3, 2]);

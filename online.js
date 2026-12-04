@@ -9,15 +9,32 @@
 // vazio = quanto vale uma posição sem ninguém (repetido sem reserva). No G12 é 50, ~25 abaixo da média
 // dos jogadores; no Big Six a média é ~9 mais alta, e com 50 fixo o buraco doía bem mais lá (mais gols
 // e times mais desiguais nas simulações de tools/balanceamento.js). Então fica à mesma distância da média.
+// v1.8: o vazio sai dos clubes que vão pra roleta (padrão ou personalizado), sempre à mesma distância da média do G12.
 const mediaOvr = cs => { const o = cs.flatMap(c => c.jogadores.map(j => j.ovr)); return o.reduce((a, b) => a + b, 0) / o.length; };
+const CLUBE = Object.fromEntries([...CLUBES, ...CLUBES_BIG6, ...CLUBES_BR].map(c => [c.id, c]));
+const vazioDe = ids => Math.round(50 + mediaOvr(ids.map(id => CLUBE[id])) - mediaOvr(CLUBES));
+const REBAIXADOS_2026 = ['BOT', 'INT', 'REM', 'CHA'];
+const SERIE_A_2027 = [...CLUBES, ...CLUBES_BR].filter(c => !REBAIXADOS_2026.includes(c.id));
+// personalizavel = dá pra montar a própria lista de clubes (v1.8); faixa = quantos clubes o personalizado aceita
+// (sem faixa, o mesmo número do padrão). O padrão usa sempre todos os clubes do modo.
 const MODOS = {
-  g12: { nome: 'G12', clubes: CLUBES, porClube: 1, bandeira: 'br', vazio: 50,
+  g12: { nome: 'G12', clubes: CLUBES, porClube: 1, bandeira: 'br', personalizavel: true,
     resumo: 'A roleta sorteia um dos 12 grandes do Brasil e cada um escolhe 1 jogador às escondidas. Repetiu? Ninguém leva.' },
-  big6: { nome: 'Big Six', clubes: CLUBES_BIG6, porClube: 2, bandeira: 'eng', vazio: Math.round(50 + mediaOvr(CLUBES_BIG6) - mediaOvr(CLUBES)),
+  big6: { nome: 'Big Six', clubes: CLUBES_BIG6, porClube: 2, bandeira: 'eng',
     resumo: 'A roleta sorteia um dos 6 grandes da Inglaterra e cada um escolhe 2 jogadores às escondidas. Repetiu? Ninguém leva.' },
+  brasileirao: { nome: 'Brasileirão', clubes: SERIE_A_2027, porClube: 1, bandeira: 'br', personalizavel: true, faixa: [12, 20],
+    resumo: 'Os 20 clubes da Série A 2027, 1 jogador de cada: 11 titulares e 9 reservas. No personalizado você escolhe de 12 a 20 clubes (o que passa de 11 vira reserva). Cada vaga do banco tem posição, de acordo com a formação.' },
 };
+Object.values(MODOS).forEach(m => { m.vazio = vazioDe(m.clubes.map(c => c.id)); });
 const modoDe = id => MODOS[id] || MODOS.g12;   // sala criada antes da 1.5 não tem modo: era G12
-const CLUBE = Object.fromEntries([...CLUBES, ...CLUBES_BIG6].map(c => [c.id, c]));
+// Seletor do modo personalizado: todos os clubes do jogo, em grupos.
+const GRUPOS_CLUBES = [
+  { nome: 'Série A 2027', ids: SERIE_A_2027.map(c => c.id) },
+  { nome: 'Rebaixados em 2026', ids: REBAIXADOS_2026 },
+  { nome: 'Resto do mundo', ids: CLUBES_BIG6.map(c => c.id), dica: 'Overall na régua da Premier, mais alto que o dos brasileiros.' },
+];
+// Reservas = escolhas além dos 11 titulares (G12 e Big Six: 1; Brasileirão: 4 ou 9).
+const reservasDe = (clubesOrdem, modo) => clubesOrdem.length * modoDe(modo).porClube - RES;
 
 // Escolha número k (0, 1...) do clube da rodada r fica guardada no índice r × porClube + k.
 const indicePick = (r, k, porClube) => r * porClube + k;
@@ -55,9 +72,10 @@ const jogadorPorId = id => CLUBE[id.split(':')[0]].jogadores.find(j => j.id === 
 // Reconstrói um time a partir do que veio da sala: cada "pick" é {jogador, slot}, uma
 // entrada por rodada de draft. data.js é igual no aparelho de todo mundo, então o id basta —
 // mandar o objeto do jogador inteiro pela rede seria redundante.
-function timeDaSala(p, formacao, modo) {
-  const t = novoTime(p.nome, formacao);
-  t.vazio = modoDe(modo).vazio;
+// clubesOrdem (v1.8) dá o tamanho do banco e o vazio; sem ele (testes), 1 reserva e o vazio do modo.
+function timeDaSala(p, formacao, modo, clubesOrdem) {
+  const t = novoTime(p.nome, formacao, clubesOrdem ? reservasDe(clubesOrdem, modo) : 1);
+  t.vazio = clubesOrdem ? vazioDe(clubesOrdem) : modoDe(modo).vazio;
   Object.values(p.picks || {}).forEach(pick => { t.escalacao[pick.slot] = jogadorPorId(pick.jogador); });
   t.tatica = p.tatica || 'neutro';
   t.bot = p.bot || null;
@@ -71,7 +89,7 @@ function timeDaSala(p, formacao, modo) {
 // o bônus explícito na partida continua valendo do mesmo jeito. Devolve o time (pra uso local) e
 // o mapa de picks por rodada, no formato que a sala guarda.
 function draftarBotOnline(p, clubesOrdem, formacao, porClube = 1) {
-  const t = novoTime(p.nome, formacao);
+  const t = novoTime(p.nome, formacao, clubesOrdem.length * porClube - RES);
   const picks = {};
   clubesOrdem.forEach((clubeId, r) => {
     const futuros = clubesOrdem.slice(r + 1).map(id => CLUBE[id]);
@@ -137,7 +155,7 @@ const emailDoUsuario = u => `${u.toLowerCase()}@resenhafc.invalid`;
 const chaveJogador = id => id.replace(/[.#$[\]/]/g, '_');
 
 if (typeof module !== 'undefined') module.exports = {
-  MODOS, modoDe, CLUBE, indicePick, picksDaRodada, picksDoBotNoClube, fezRodada,
+  MODOS, modoDe, CLUBE, GRUPOS_CLUBES, vazioDe, reservasDe, indicePick, picksDaRodada, picksDoBotNoClube, fezRodada,
   meuId, gerarCodigo, jogadorPorId, timeDaSala, draftarBotOnline, rodadaCompleta, taticaCompleta,
   lerPref, salvarPref, premioDaColocacao, valeMoedasLocal, valeMoedasOnline, USUARIO_OK, emailDoUsuario, chaveJogador,
   LOJA, ITEM, CAMPO_MOEDA, VANTAGENS,
@@ -154,11 +172,12 @@ function conectarFirebase() {
 }
 
 // visual = { cor, emblema, titulo } com ids de ITEM (ou null em cada um; o Firebase não aceita undefined)
-async function criarSalaOnline(nome, formacao, cego, velocidade, modo = 'g12', visual = null) {
+// clubes = ids que vão pra roleta (padrão ou personalizado, já no tamanho certo); a ordem é sorteada aqui.
+async function criarSalaOnline(nome, formacao, cego, velocidade, modo = 'g12', visual = null, clubes = modoDe(modo).clubes.map(c => c.id)) {
   const db = conectarFirebase();
   const codigo = gerarCodigo();
   const id = meuId();
-  const clubesOrdem = embaralharCom(modoDe(modo).clubes.map(c => c.id), Math.random);
+  const clubesOrdem = embaralharCom(clubes, Math.random);
   await db.ref(`salas/${codigo}`).set({
     criada: Date.now(), modo, formacao, clubesOrdem, semente: novaSemente(), anfitriao: id,
     cego: !!cego, velocidade: velocidade || 'normal',
@@ -193,6 +212,9 @@ async function adicionarBotOnline(codigo, nivel) {
   });
   return id;
 }
+// Nome do bot (v1.8): só o anfitrião, na sala de espera. Vazio volta pro nome padrão do nível.
+const renomearBotOnline = (codigo, id, nivel, nome) =>
+  conectarFirebase().ref(`salas/${codigo}/participantes/${id}/nome`).set(nome.trim().slice(0, 16) || `Bot ${NIVEIS[nivel]}`);
 
 function ouvirSala(codigo, cb) {
   const db = conectarFirebase();
@@ -218,9 +240,10 @@ const avancarRevelacaoOnline = (codigo, i) => conectarFirebase().ref(`salas/${co
 
 const iniciarTaticaOnline = codigo => conectarFirebase().ref(`salas/${codigo}/estado`).set('tatica');
 
-// reservaEm: slot onde a reserva joga (RES = banco). Sem isso gravado, vale reservaPadrao (bots).
-const salvarTaticaOnline = (codigo, tatica, reservaEm) =>
-  conectarFirebase().ref(`salas/${codigo}/participantes/${meuId()}`).update({ tatica, reservaEm, taticaPronto: true });
+// reservas: { vaga do banco: slot onde o reserva joga } (a própria vaga = ficou no banco). Sem isso gravado
+// (bots), vale a sugestão. Antes da 1.8 era reservaEm, um número só.
+const salvarTaticaOnline = (codigo, tatica, reservas) =>
+  conectarFirebase().ref(`salas/${codigo}/participantes/${meuId()}`).update({ tatica, reservas, taticaPronto: true });
 
 const iniciarJogosOnline = (codigo, jogosOrdem) =>
   conectarFirebase().ref(`salas/${codigo}`).update({ estado: 'jogos', jogosOrdem, jogoAtual: 0 });

@@ -2,6 +2,13 @@
 
 Resumo do que mudou em cada versão, pra quem joga (não é o histórico técnico — isso fica no `DECISOES.md`).
 
+## 1.8 — 2026-12-04
+- **Modo Brasileirão**, no menu: os 20 clubes da Série A 2027 (já sem Botafogo, Internacional, Remo e Chapecoense, e com Novorizontino, Juventude, Vila Nova e Fortaleza). No padrão são os **20 clubes**: 11 titulares e 9 reservas. No personalizado você escolhe **de 12 a 20 clubes**, e o que passa de 11 vira reserva.
+- **Banco com posição**: no Brasileirão cada vaga do banco tem posição, de acordo com a formação (sempre 1 goleiro, e o resto na proporção do time). Assim tem limite de quantos jogadores de cada posição dá pra pegar. Na tática, cada reserva escolhe onde entra.
+- **Padrão ou Personalizado** no G12 e no Brasileirão: depois de escolher Local ou Online, use os clubes de sempre ou monte a sua lista (no Brasileirão, também quantos clubes) com qualquer clube do jogo, incluindo os rebaixados de 2026 e o **resto do mundo** (o Big Six, com overalls da Premier).
+- **Nome dos bots no online**: quem criou a sala pode renomear os bots na sala de espera.
+- Elencos de todos os 30 clubes atualizados pelo Transfermarkt em 04/12.
+
 ## 1.7 — 2026-11-17
 - **Loja**, no menu, com duas vitrines que não se misturam. **🪙 Offline**: gramados novos pro jogo (Praia, Neve, Noite Roxa) e ajudas pro modo local, como o **Olheiro** (mostra os overalls do clube no às cegas) e a **Roleta de novo** (sorteia outro clube). **💎 Online**: nome colorido, emblema e título que os outros veem na sala, na tabela e no ranking, e vantagens de sala.
 - **Vantagens do online**: **Reforço** (+1 de força pro seu time num campeonato) e **Olheiro** (você vê os overalls numa sala às cegas). São ativadas na sala de espera, e todo mundo da sala vê quem ativou.

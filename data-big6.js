@@ -1,4 +1,4 @@
-// GERADO por tools/atualizar-elencos.js big6 em 2026-11-05 (elencos do Transfermarkt): o Big Six da Inglaterra.
+// GERADO por tools/atualizar-elencos.js big6 em 2026-12-04 (elencos do Transfermarkt): o Big Six da Inglaterra.
 // Overall = estimativa pelo valor de mercado + bônus de veterano. Pode editar à mão, mas rodar o script de novo sobrescreve.
 // Uma linha por jogador: POSIÇÃO OVERALL Nome   (posições: GOL LAT ZAG MEI ATA)
 const CLUBES_BIG6 = [
@@ -62,7 +62,7 @@ const CLUBES_BIG6 = [
     LAT 76 Luke Shaw
     LAT 68 Harry Amass
     ZAG 85 Lisandro Martínez
-    ZAG 83 Leny Yoro
+    ZAG 85 Leny Yoro
     ZAG 81 Ayden Heaven
     ZAG 81 Matthijs de Ligt
     ZAG 77 Harry Maguire
@@ -97,20 +97,20 @@ const CLUBES_BIG6 = [
     ZAG 83 Wesley Fofana
     ZAG 81 Josh Acheampong
     ZAG 76 Aarón Anselmino
-    MEI 91 Morgan Rogers
     MEI 90 Moisés Caicedo
     MEI 90 Cole Palmer
     MEI 84 Valentín Barco
     MEI 81 Roméo Lavia
     MEI 68 Jordan Henderson
     MEI 60 Mahdi Nicoll-Jazuli
+    ATA 91 Morgan Rogers
     ATA 90 João Pedro
     ATA 86 Pedro Neto
     ATA 85 Estêvão
     ATA 81 Jamie Gittens
     ATA 81 Geovany Quenda
     ATA 80 Emmanuel Emegha
-    ATA 73 Danny Welbeck` },
+    ATA 74 Danny Welbeck` },
   { id: 'TOT', nome: 'Tottenham', bg: '#132257', elenco: `
     GOL 79 Antonín Kinský
     GOL 63 Martin Dúbravka
@@ -129,9 +129,10 @@ const CLUBES_BIG6 = [
     MEI 84 Xavi Simons
     MEI 83 Lucas Bergvall
     MEI 83 Conor Gallagher
+    MEI 80 James Maddison
     MEI 79 Rodrigo Bentancur
-    MEI 79 James Maddison
     MEI 77 Dejan Kulusevski
+    MEI 66 Luca Williams-Barnett
     ATA 85 Sávio
     ATA 85 Mohammed Kudus
     ATA 85 Omar Marmoush
