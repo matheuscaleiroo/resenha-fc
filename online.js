@@ -240,10 +240,10 @@ const avancarRevelacaoOnline = (codigo, i) => conectarFirebase().ref(`salas/${co
 
 const iniciarTaticaOnline = codigo => conectarFirebase().ref(`salas/${codigo}/estado`).set('tatica');
 
-// reservas: { vaga do banco: slot onde o reserva joga } (a própria vaga = ficou no banco). Sem isso gravado
-// (bots), vale a sugestão. Antes da 1.8 era reservaEm, um número só.
-const salvarTaticaOnline = (codigo, tatica, reservas) =>
-  conectarFirebase().ref(`salas/${codigo}/participantes/${meuId()}`).update({ tatica, reservas, taticaPronto: true });
+// posicoes (v1.9): { slot: id do jogador }, a escalação montada na tática. Sem isso gravado (bots), vale a sugestão.
+// Na 1.8 era reservas ({ vaga: slot }) e antes reservaEm (um número); montarTimesOnline ainda lê os dois.
+const salvarTaticaOnline = (codigo, tatica, posicoes) =>
+  conectarFirebase().ref(`salas/${codigo}/participantes/${meuId()}`).update({ tatica, posicoes, taticaPronto: true });
 
 const iniciarJogosOnline = (codigo, jogosOrdem) =>
   conectarFirebase().ref(`salas/${codigo}`).update({ estado: 'jogos', jogosOrdem, jogoAtual: 0 });

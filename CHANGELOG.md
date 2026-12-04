@@ -2,6 +2,10 @@
 
 Resumo do que mudou em cada versão, pra quem joga (não é o histórico técnico — isso fica no `DECISOES.md`).
 
+## 1.9 — 2026-12-04
+- **Tática nova**: o painel de reservas saiu. Agora você toca num jogador (do campo ou do banco), a carta dele fica pulsando, e toca onde ele vai jogar: os dois trocam de lugar. Dá pra mexer em qualquer um, inclusive mandar titular pro banco.
+- Com um jogador escolhido, cada posição mostra na hora quanto ele ficaria ali (verde = posição dele, laranja = perde pouco, vermelho = perde muito) e como fica o OVR do time. Uma faixa no topo mostra o valor dele em cada posição. No às cegas aparece só a perda.
+
 ## 1.8 — 2026-12-04
 - **Modo Brasileirão**, no menu: os 20 clubes da Série A 2027 (já sem Botafogo, Internacional, Remo e Chapecoense, e com Novorizontino, Juventude, Vila Nova e Fortaleza). No padrão são os **20 clubes**: 11 titulares e 9 reservas. No personalizado você escolhe **de 12 a 20 clubes**, e o que passa de 11 vira reserva.
 - **Banco com posição**: no Brasileirão cada vaga do banco tem posição, de acordo com a formação (sempre 1 goleiro, e o resto na proporção do time). Assim tem limite de quantos jogadores de cada posição dá pra pegar. Na tática, cada reserva escolhe onde entra.

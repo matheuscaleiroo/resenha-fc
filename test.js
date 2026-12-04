@@ -303,6 +303,31 @@ assert.equal(O.reservasDe(mistura, 'g12'), 1);
 assert.equal(O.reservasDe(ids20, 'brasileirao'), 9);
 assert.equal(O.reservasDe(ids20.slice(0, 15), 'brasileirao'), 4);
 
+// v1.9: tática livre — trocar qualquer slot com qualquer slot; escalação gravada só vale se for o mesmo time
+const TL = time('L', 'l', 75);
+const golL = TL.slots.indexOf('GOL'), ataL = TL.slots.indexOf('ATA');
+L.trocar(TL, golL, L.RES);   // reserva (ATA) no gol, goleiro pro banco
+assert.equal(TL.escalacao[golL].id, 'l11');
+assert.equal(TL.escalacao[L.RES].id, 'l' + golL);
+assert.equal(L.ovrEfetivo(TL, golL), 75 - L.penalidade('ATA', 'GOL'));
+const gravada = Object.fromEntries(TL.escalacao.map((x, i) => [i, x.id]));
+const TL2 = time('L', 'l', 75);
+assert.equal(L.aplicarPosicoes(TL2, gravada), true);
+assert.deepStrictEqual(TL2.escalacao.map(x => x.id), TL.escalacao.map(x => x.id), 'aplicarPosicoes devia reproduzir a escalação');
+const arr = TL.escalacao.map(x => x.id); arr[3] = null;   // array do Firebase com buraco
+const TL3 = time('L', 'l', 75);   // time completo, gravação sem um dos jogadores dele
+assert.equal(L.aplicarPosicoes(TL3, arr), false, 'faltando jogador não devia aplicar');
+const TL4 = time('L', 'l', 75), antes4 = TL4.escalacao.map(x => x.id);
+assert.equal(L.aplicarPosicoes(TL4, { ...gravada, 0: 'l1' }), false, 'jogador repetido não devia aplicar');
+assert.equal(L.aplicarPosicoes(TL4, { 0: 'intruso' }), false, 'jogador de fora não devia aplicar');
+assert.deepStrictEqual(TL4.escalacao.map(x => x.id), antes4, 'recusado não mexe no time');
+const TL5 = time('L', 'l', 75); TL5.escalacao[ataL] = null;   // repetido saiu: buraco
+const pos5 = Object.fromEntries(TL5.escalacao.map((x, i) => [i, x?.id]).filter(([, id]) => id));
+pos5[ataL] = pos5[L.RES]; delete pos5[L.RES];   // reserva vai pro buraco
+assert.equal(L.aplicarPosicoes(TL5, pos5), true);
+assert.equal(TL5.escalacao[ataL].id, 'l11');
+assert.equal(TL5.escalacao[L.RES], null);
+
 // v1.6: moedas por colocação; 6º só com ponto; local só 1 pessoa + 2 bots ou mais; online 3+
 assert.deepStrictEqual([1, 2, 3, 4, 5].map(l => O.premioDaColocacao(l, 0)), [10, 5, 4, 3, 2]);
 assert.equal(O.premioDaColocacao(6, 0), 0);

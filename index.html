@@ -259,9 +259,6 @@
   .chip.fora .pos, .tag-fora { color: var(--warn); font-weight: 800; }
   .chip s { color: var(--muted); }
 
-  .banco-cobre { margin: 4px 0 12px; }
-  .cobre-opcoes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-  details.banco-cobre > summary { cursor: pointer; font-weight: 600; margin: 10px 0; }
   /* v1.8: escolha de clubes (padrão/personalizado) e nome do bot no lobby */
   .modo.sel { border-color: #ffe23a; }
   .contador { margin: 18px 0 8px; }
@@ -272,16 +269,24 @@
   .clube-op span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .clube-op.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface)); font-weight: 700; }
   .clube-op:disabled { opacity: .45; cursor: default; }
+  /* v1.9: tática com toque pra escolher e toque pra trocar */
+  button.chip { font: inherit; color: inherit; cursor: pointer; position: relative; }
+  button.chip:disabled { cursor: default; }
+  .chip.alvo { border-style: dashed; border-color: var(--accent); }
+  .chip.escolhido { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 28%, var(--surface)); animation: escolhido .9s ease-in-out infinite; z-index: 1; }
+  @keyframes escolhido { 50% { transform: scale(1.08); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .chip.escolhido { animation: none; outline: 3px solid var(--accent); } }
+  .previa { display: block; margin-top: 3px; font: .55rem/1.5 var(--pixel); padding: 2px 3px; background: var(--moldura); color: var(--surface); }
+  .previa small { font: .62rem Inter, sans-serif; opacity: .85; }
+  .previa.boa, .faixa-posicoes .boa { background: #1f8a3a; color: #fff; }
+  .previa.media, .faixa-posicoes .media { background: #b7791f; color: #fff; }
+  .previa.ruim, .faixa-posicoes .ruim { background: #b3261e; color: #fff; }
+  .banco-titulo { margin: 12px 0 0; text-align: center; font: .55rem var(--pixel); color: var(--muted); }
+  .faixa-posicoes { position: sticky; top: 0; z-index: 2; margin: 0 0 12px; padding: 10px; background: var(--surface); border: 3px solid var(--accent); }
+  p.faixa-posicoes { border-color: var(--border); }
+  .faixa-posicoes div { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
+  .faixa-posicoes span { font: .6rem/1.6 var(--pixel); padding: 3px 6px; }
   .nome-bot { font: inherit; padding: 4px 6px; width: 16ch; max-width: 60%; background: var(--surface); color: var(--text); border: 2px solid var(--border); }
-  .chip-cobre { display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 10px; background: var(--surface); border: 3px solid var(--border);
-    padding: 8px 12px; text-align: left; }
-  .chip-cobre small { grid-column: 1 / -1; font-size: .7rem; color: var(--muted); max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .banco-cobre h3 { margin: 18px 0 8px; }
-  .banco-cobre h3 small { font-family: Inter, sans-serif; }
-  .chip-cobre .pos { font: .5rem var(--pixel); color: var(--muted); }
-  .chip-cobre b { font: .8rem var(--pixel); }
-  .chip-cobre.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
-  .chip-cobre.sel .pos { color: var(--accent); }
 
   .taticas { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0; }
   .tatica-op { text-align: left; background: var(--surface); border: 3px solid var(--border); padding: 16px; display: grid; gap: 6px; }
@@ -377,7 +382,7 @@
   // Versão do jogo: único lugar onde ela é escrita. Aparece no canto da tela e vai no ?v= de cada
   // script — sem isso o navegador reaproveita o .js velho do cache por até 10 min (GitHub Pages manda
   // max-age=600) mesmo com este index.html novo. test.js confere que bate com o topo do CHANGELOG.md.
-  const VERSAO = '1.8';
+  const VERSAO = '1.9';
   try {
     const t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t;
     const g = localStorage.getItem('gramado'); if (g) document.documentElement.dataset.gramado = g;   // gramado da loja

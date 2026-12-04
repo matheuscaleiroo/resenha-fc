@@ -137,6 +137,21 @@ function aplicarReservas(t, escolhas = {}) {
   });
 }
 
+// v1.9: na tática a pessoa troca quem quiser de lugar (campo ↔ campo, campo ↔ banco, banco ↔ buraco), sem as
+// regras de reserva de antes; fora de posição só perde o overall da matriz. A sugestão inicial continua aplicarReservas.
+function trocar(t, a, b) { [t.escalacao[a], t.escalacao[b]] = [t.escalacao[b], t.escalacao[a]]; }
+
+// Escalação gravada (online): posicoes = { slot: idDoJogador } (objeto ou array). Só vale se for exatamente os
+// jogadores que o time tem, cada um uma vez; senão (sala de outra versão, repetido que saiu) não mexe e devolve false.
+function aplicarPosicoes(t, posicoes) {
+  const porId = Object.fromEntries(t.escalacao.filter(Boolean).map(j => [j.id, j]));
+  const nova = t.slots.map((_, i) => porId[posicoes?.[i]] ?? null);
+  const ids = nova.filter(Boolean).map(j => j.id);
+  if (ids.length !== Object.keys(porId).length || new Set(ids).size !== ids.length) return false;
+  t.escalacao = nova;
+  return true;
+}
+
 function forca(t) {
   const media = a => a.reduce((x, y) => x + y, 0) / a.length;
   const v = i => (t.escalacao[i] ? ovrEfetivo(t, i) : t.vazio ?? VAZIO);
@@ -249,5 +264,5 @@ if (typeof module !== 'undefined') module.exports = {
   FORMACOES, RES, POSICOES, VAZIO, PENALIDADE, TATICAS, NIVEIS, BONUS_BOT, penalidade,
   rngDe, novaSemente, embaralharCom, escolhaDoBot, taticaDoBot, novoTime, slotsLivres,
   ovrEfetivo, resolverDuplicados, moverReserva, jogadorReserva, opcoesReserva, reservaPadrao, forca, simular,
-  banco, vagasBanco, sugestaoReservas, aplicarReservas, donoDoSlot,
+  banco, vagasBanco, sugestaoReservas, aplicarReservas, donoDoSlot, trocar, aplicarPosicoes,
 };

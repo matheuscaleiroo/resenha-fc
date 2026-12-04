@@ -154,57 +154,47 @@ const opcoesTatica = (t, fn) => `<div class="taticas">${Object.entries(TATICAS).
     <span class="tatica-icone">${v.icone}</span><b>${v.nome}${t.tatica === k ? ' <span class="marca">✓ escolhida</span>' : ''}</b><small>${v.dica}</small>
   </button>`).join('')}</div>`;
 
-// Onde a reserva joga (v1.6, regras em opcoesReserva): abriu buraco → só nos buracos; time completo →
-// só no lugar do titular da mesma posição. Cada opção mostra quanto ele perde ali (−0 na posição dele);
-// o overall só aparece quando não é às cegas.
-// v1.8: um painel por vaga do banco (Brasileirão tem 4 ou 9); fn é chamada com (slot, vaga).
-function painelReserva(t, fn, oculto) {
-  const comReserva = vagasBanco(t).filter(b => jogadorReserva(t, b));
-  if (!comReserva.length) return '<p class="dica">Sem reserva no banco (ou ela foi repetida e saiu).</p>';
-  if (comReserva.length === 1) return painelDeUmReserva(t, comReserva[0], fn, oculto);
-  // banco grande: fica aberto só quem já está em campo ou pode cobrir um buraco; o resto (só troca com titular
-  // da mesma posição) fica recolhido, senão são 9 painéis na tela
-  const importa = b => (t.reservas[b] ?? b) !== b || opcoesReserva(t, b).some(i => i !== b && !donoDoSlot(t, i));
-  const abertos = comReserva.filter(importa), fechados = comReserva.filter(b => !importa(b));
-  return abertos.map(b => painelDeUmReserva(t, b, fn, oculto)).join('') + (fechados.length
-    ? `<details class="banco-cobre"><summary>Trocar titular por reserva (${fechados.length} no banco)</summary>${fechados.map(b => painelDeUmReserva(t, b, fn, oculto)).join('')}</details>` : '');
-}
-function painelDeUmReserva(t, b, fn, oculto) {
-  const r = jogadorReserva(t, b);
-  const ops = opcoesReserva(t, b).filter(i => i !== b)
-    .sort((x, y) => penalidade(r.pos, t.slots[x]) - penalidade(r.pos, t.slots[y]) || x - y);
-  const buraco = ops.some(i => !donoDoSlot(t, i));
-  const op = (i, pos, valor, legenda) => `
-    <button class="chip-cobre${(t.reservas[b] ?? b) === i ? ' sel' : ''}" aria-pressed="${(t.reservas[b] ?? b) === i}" onclick="${fn}(${i}, ${b})">
-      <span class="pos">${pos}</span><b>${valor}</b><small>${legenda}</small></button>`;
-  const perda = i => { const p = penalidade(r.pos, t.slots[i]); return p ? `−${p}` : 'sem perda'; };
-  const valor = i => (oculto ? perda(i) : `${r.ovr - penalidade(r.pos, t.slots[i])}`);
-  const legenda = i => [donoDoSlot(t, i) ? `sai ${esc(donoDoSlot(t, i).nome)}` : 'vaga aberta', oculto ? '' : perda(i)].filter(Boolean).join(' · ');
-  const dica = buraco ? 'Abriu buraco no time: o reserva pode entrar numa posição vazia. Fora da posição dele, perde overall.'
-    : ops.length ? 'Time completo: o reserva só pode trocar com o titular da mesma posição.'
-    : 'Time completo e sem titular da posição dele nessa formação: o reserva fica no banco.';
-  return `<div class="banco-cobre">
-    <h3>Reserva: ${esc(r.nome)} ${mini(r.clube)} <small class="dica">${r.pos}${oculto ? '' : ` · ${r.ovr}`}</small></h3>
-    <p class="dica">${dica}</p>
-    <div class="cobre-opcoes">
-      ${op(b, 'Banco', '—', 'fica de fora')}
-      ${ops.map(i => op(i, t.slots[i], valor(i), legenda(i))).join('')}
-    </div></div>`;
-}
-
-function campo(t, oculto) {
+// Campo + banco. edit = { sel, fn } liga a edição da tática (v1.9): cada carta vira botão que chama fn(slot);
+// com um jogador selecionado (sel), a carta dele pulsa e todas as outras mostram como ele ficaria ali
+// (overall naquela posição, ou só a perda no às cegas) e o OVR do time depois da troca.
+function campo(t, oculto, edit = null) {
+  const j0 = edit?.sel != null ? t.escalacao[edit.sel] : null;
+  const previa = i => {
+    if (!j0 || i === edit.sel || (i >= RES && edit.sel >= RES)) return '';   // banco ↔ banco não muda nada
+    const p = i < RES ? penalidade(j0.pos, t.slots[i]) : 0;
+    const copia = { ...t, escalacao: t.escalacao.slice() };
+    trocar(copia, edit.sel, i);
+    const g = forca(copia).geral - forca(t).geral;
+    const nota = i >= RES ? 'banco' : oculto ? (p ? `−${p}` : 'sem perda') : `${j0.ovr - p}`;
+    const time = oculto ? '' : ` <small>time ${g > 0 ? '+' : ''}${g}</small>`;
+    return `<span class="previa ${i >= RES ? '' : p === 0 ? 'boa' : p <= 5 ? 'media' : 'ruim'}">→ ${nota}${time}</span>`;
+  };
   const chip = i => {
     const j = t.escalacao[i];
-    if (!j) return `<div class="chip vazio"><span class="pos">${t.slots[i]}</span><b>—</b></div>`;
+    const tag = edit ? 'button' : 'div';
+    const clique = edit ? ` onclick="${edit.fn}(${i})"${!j0 && !j ? ' disabled' : ''}` : '';
+    const sel = edit?.sel === i ? ' escolhido' : '';
+    if (!j) return `<${tag} class="chip vazio${j0 ? ' alvo' : ''}"${clique}><span class="pos">${t.slots[i]}</span><b>—</b>${previa(i)}</${tag}>`;
     const fora = i < RES && j.pos !== t.slots[i];
     const ovr = oculto ? (fora ? `?? −${penalidade(j.pos, t.slots[i])}` : '??') : fora ? `${ovrEfetivo(t, i)} <s>${j.ovr}</s>` : j.ovr;
-    const entrou = i < RES && Object.values(t.reservas).includes(i) ? ' ↺' : '';   // reserva que entrou em campo
-    return `<div class="chip${fora ? ' fora' : ''}" ${fora ? `title="${j.pos} jogando de ${t.slots[i]}: −${penalidade(j.pos, t.slots[i])}"` : ''}>
-      <span class="pos">${t.slots[i]}${fora ? ` ⚠ ${j.pos}` : ''}${entrou}</span><b>${esc(j.nome)}</b><span class="meta">${mini(j.clube)} ${ovr}</span></div>`;
+    return `<${tag} class="chip${fora ? ' fora' : ''}${sel}${j0 && !sel ? ' alvo' : ''}"${clique} ${fora ? `title="${j.pos} jogando de ${t.slots[i]}: −${penalidade(j.pos, t.slots[i])}"` : ''}>
+      <span class="pos">${t.slots[i]}${fora ? ` ⚠ ${j.pos}` : ''}</span><b>${esc(j.nome)}</b><span class="meta">${mini(j.clube)} ${ovr}</span>${previa(i)}</${tag}>`;
   };
   let i = 0;
   const linhas = FORMACOES[t.formacao].map(l => `<div class="linha">${l.map(() => chip(i++)).join('')}</div>`);
-  return `<div class="campo">${linhas.join('')}</div><div class="banco">${vagasBanco(t).map(chip).join('')}</div>`;
+  return `<div class="campo">${linhas.join('')}</div><p class="banco-titulo">Banco</p><div class="banco">${vagasBanco(t).map(chip).join('')}</div>`;
+}
+
+// Editor da escalação na tática (local e online). fn(slot) recebe o toque; sel = slot escolhido (ou null).
+// Com alguém escolhido, a faixa de cima mostra quanto ele vale em cada posição.
+function editorEscalacao(t, sel, fn, oculto) {
+  const j = sel != null ? t.escalacao[sel] : null;
+  const faixa = j ? `<div class="faixa-posicoes" aria-live="polite"><b>${esc(j.nome)}</b> <small>${j.pos}${oculto ? '' : ` · ${j.ovr}`}</small>
+      <div>${POSICOES.map(p => { const pen = penalidade(j.pos, p);
+        return `<span class="${pen === 0 ? 'boa' : pen <= 5 ? 'media' : 'ruim'}">${p} ${oculto ? (pen ? `−${pen}` : '✓') : j.ovr - pen}</span>`; }).join('')}</div>
+      <small>Toque onde ele vai jogar (ou no banco). Tocar nele de novo cancela.</small></div>`
+    : '<p class="dica faixa-posicoes">Toque num jogador (do campo ou do banco) e depois onde ele vai jogar: os dois trocam de lugar. Fora da posição, perde overall.</p>';
+  return `${faixa}${placa(t, oculto)}${campo(t, oculto, { sel, fn })}`;
 }
 
 // ---------- menu e setup ----------
@@ -1015,27 +1005,34 @@ async function irPraTaticaClique() { await iniciarTaticaOnline(SO.codigo); }
 // O time é remontado da sala a cada render, então a escolha (tática + onde a reserva joga) mora em
 // SO.escolhaTatica e é reaplicada por cima. Antes ela era gravada no time remontado e se perdia no
 // próprio re-render do clique — por isso a tática nunca saía do Neutro no online.
-function telaEscolhaTaticaOnline() {
-  const meu = montarTimesOnline(SO.sala)[meuId()];
-  if (SO.escolhaTatica?.codigo !== SO.codigo) SO.escolhaTatica = { codigo: SO.codigo, tatica: 'neutro', reservas: { ...meu.reservas } };
+const posicoesDe = t => Object.fromEntries(t.escalacao.map((j, i) => [i, j?.id]).filter(([, id]) => id));
+function meuTimeNaTatica() {
+  const meu = montarTimesOnline(SO.sala)[meuId()];   // já vem com a sugestão das reservas
+  if (SO.escolhaTatica?.codigo !== SO.codigo) SO.escolhaTatica = { codigo: SO.codigo, tatica: 'neutro', posicoes: posicoesDe(meu), sel: null };
   meu.tatica = SO.escolhaTatica.tatica;
-  // montarTimesOnline já pôs as reservas na sugestão: desfaz e aplica a escolha desta tela
-  vagasBanco(meu).forEach(b => moverReserva(meu, b, b));
-  meu.reservas = {};
-  aplicarReservas(meu, SO.escolhaTatica.reservas);
+  aplicarPosicoes(meu, SO.escolhaTatica.posicoes);
+  return meu;
+}
+function telaEscolhaTaticaOnline() {
+  const meu = meuTimeNaTatica();
   $app.innerHTML = `
   <section class="tela">
-    <h2>${esc(meu.nome)}: qual vai ser a postura?</h2>
+    <h2>${esc(meu.nome)}: monte o time</h2>
+    ${editorEscalacao(meu, SO.escolhaTatica.sel, 'tocarSlotOnline', SO.sala.cego)}
+    <h3>Postura</h3>
     ${opcoesTatica(meu, 'escolherTaticaOnline')}
-    ${painelReserva(meu, 'escolherReservaOnline', SO.sala.cego)}
-    ${placa(meu, SO.sala.cego)}${campo(meu, SO.sala.cego)}
-    <button class="btn" onclick="confirmarTaticaOnline()">Confirmar e esperar os outros</button>
+    <div class="acoes acao-fixa"><button class="btn" onclick="confirmarTaticaOnline()">Confirmar e esperar os outros</button></div>
   </section>`;
 }
 function escolherTaticaOnline(k) { SO.escolhaTatica.tatica = k; telaEscolhaTaticaOnline(); }
-function escolherReservaOnline(slot, b) { SO.escolhaTatica.reservas[b] = slot; telaEscolhaTaticaOnline(); }
+function tocarSlotOnline(i) {
+  const meu = meuTimeNaTatica(), e = SO.escolhaTatica;
+  if (e.sel == null) e.sel = meu.escalacao[i] ? i : null;
+  else { if (e.sel !== i) { trocar(meu, e.sel, i); e.posicoes = posicoesDe(meu); } e.sel = null; }
+  telaEscolhaTaticaOnline();
+}
 async function confirmarTaticaOnline() {
-  await salvarTaticaOnline(SO.codigo, SO.escolhaTatica.tatica, SO.escolhaTatica.reservas);
+  await salvarTaticaOnline(SO.codigo, SO.escolhaTatica.tatica, SO.escolhaTatica.posicoes);
   SO.sala.participantes[meuId()].taticaPronto = true;   // atualização local otimista
   roteirarOnline();
 }
@@ -1077,9 +1074,11 @@ function montarTimesOnline(sala) {
   resolverDuplicados(todos);
   // reserva: onde a pessoa mandou na tela de tática; sem escolha gravada (bots), o buraco que dói menos
   // (escolha fora das regras da 1.6 — sala antiga — cai na sugestão)
+  // escalação: a que a pessoa montou na tática (v1.9, posicoes); sem ela (bots) ou se não bater com o time, a sugestão
   todos.forEach(t => {
     const p = sala.participantes[t._id];
-    aplicarReservas(t, p.reservas ?? (p.reservaEm != null ? { [RES]: p.reservaEm } : {}));   // reservaEm: sala de antes da 1.8
+    aplicarReservas(t, p.reservas ?? (p.reservaEm != null ? { [RES]: p.reservaEm } : {}));   // reservas/reservaEm: salas da 1.8 e de antes
+    if (p.posicoes) aplicarPosicoes(t, p.posicoes);
   });
   todos.forEach(t => { if (t.bot) t.tatica = taticaDoBot(t, todos); });
   return times;
@@ -1235,7 +1234,7 @@ function telaTimes() {
     ${repetidos.length
       ? `<div class="alerta"><h3>Repetidos: ninguém fica com eles</h3><ul>${repetidos.map(r =>
           `<li><b>${esc(r.jogador.nome)}</b> ${mini(r.jogador.clube)}: ${r.times.map(esc).join(' e ')}</li>`).join('')}</ul>
-          <p class="dica">Quem tinha reserva já aparece com ela (↺) no buraco que dói menos; na tela da tática dá pra mudar.${temFora ? ` <span class="tag-fora">⚠ fora de posição</span> perde overall — quanto mais estranha a posição, mais perde.` : ''}</p></div>`
+          <p class="dica">Quem tinha reserva no banco já aparece com ela no buraco que dói menos; na tática dá pra mexer em tudo.${temFora ? ` <span class="tag-fora">⚠ fora de posição</span> perde overall — quanto mais estranha a posição, mais perde.` : ''}</p></div>`
       : '<p>Ninguém repetiu jogador. Sintonia zero… ou sorte.</p>'}
     <div class="times">${S.times.map(t => `<div>${placa(t, opcoes.cego)}${campo(t, opcoes.cego)}</div>`).join('')}</div>
     <button class="btn" onclick="telaTatica()">Escolher tática ⚔️</button>
@@ -1270,17 +1269,23 @@ function telaEscolhaTatica() {
   const t = S.times[S.humanosTatica[S.vezTaticaIdx]];
   $app.innerHTML = `
   <section class="tela">
-    <h2>${esc(t.nome)}: qual vai ser a postura?</h2>
+    <h2>${esc(t.nome)}: monte o time</h2>
+    ${editorEscalacao(t, S.selTatica, 'tocarSlot', opcoes.cego)}
+    <h3>Postura</h3>
     ${opcoesTatica(t, 'escolherTatica')}
-    ${painelReserva(t, 'escolherReserva', opcoes.cego)}
-    ${placa(t, opcoes.cego)}${campo(t, opcoes.cego)}
-    <button class="btn" onclick="confirmarTatica()">Confirmar e seguir</button>
+    <div class="acoes acao-fixa"><button class="btn" onclick="confirmarTatica()">Confirmar e seguir</button></div>
   </section>`;
+}
+// 1º toque escolhe (só carta com jogador), 2º troca com o destino; tocar no mesmo cancela
+function tocarSlot(i) {
+  const t = S.times[S.humanosTatica[S.vezTaticaIdx]], sel = S.selTatica;
+  if (sel == null) S.selTatica = t.escalacao[i] ? i : null;
+  else { if (sel !== i) trocar(t, sel, i); S.selTatica = null; }
+  telaEscolhaTatica();
 }
 
 function escolherTatica(k) { S.times[S.humanosTatica[S.vezTaticaIdx]].tatica = k; telaEscolhaTatica(); }
-function escolherReserva(slot, b) { moverReserva(S.times[S.humanosTatica[S.vezTaticaIdx]], slot, b); telaEscolhaTatica(); }
-function confirmarTatica() { S.vezTaticaIdx++; proximaTatica(); }
+function confirmarTatica() { S.selTatica = null; S.vezTaticaIdx++; proximaTatica(); }
 
 // ---------- jogos ----------
 function telaJogos() {
