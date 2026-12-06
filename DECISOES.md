@@ -258,6 +258,7 @@ ode.exe' test.js` (PowerShell). Atualizar elencos e escudos: `node tools/atualiz
 65. **`GRUPOS_CLUBES` por país**: Brasil · Série A 2027, Brasil · rebaixados, e um grupo por país europeu (Inglaterra = Big Six + Newcastle e Aston Villa). Vale também pro personalizado do G12 e do Brasileirão.
 66. **Teste de elenco**: o mínimo de laterais caiu de 3 pra 2. O Milan joga com 3 zagueiros e o Transfermarkt só lista 2 laterais (os alas aparecem como meias); nenhuma formação usa mais de 2.
 
+68. **v1.10.1: "SUPERLIGA" cortado no computador** (a pessoa mandou print em ~1200px). O título usava `1.9vw` (até 20px), e 9 letras da fonte pixel não cabiam numa das 4 caixas. Agora usa `min(1.25rem, 10.5cqi)` com `container-type: inline-size` na caixa, e o tamanho acompanha a largura dela. O 2 × 2 foi até 760px: entre 480 e 760px, com 4 colunas, a fonte caía para 6,5px. Conferido no Edge headless em 1280, 1194, 900, 761, 760, 600, 481, 390 e 320px: nenhum título passa da caixa.
 67. **Menu 2 × 2 no celular** (revisão da decisão 25, que deixava os modos sempre em linha): com 4 modos, em 390px "SÉRIE A" e "SUPERLIGA" ficavam cortados. Acima de 480px continua em linha.
 
 ## Verificado (sessão 17)

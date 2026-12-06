@@ -2,6 +2,9 @@
 
 Resumo do que mudou em cada versão, pra quem joga (não é o histórico técnico — isso fica no `DECISOES.md`).
 
+## 1.10.1 — 2026-12-06
+- Menu: o nome "SUPERLIGA" não fica mais cortado no computador. Em tela estreita (até 760px) os modos ficam 2 × 2.
+
 ## 1.10 — 2026-12-06
 - **Modo Superliga**, no menu: você monta a liga com **de 12 a 20 clubes**, escolhidos entre todos os do jogo, separados por país. O botão **🎲 Sortear** escolhe todos de uma vez, ao acaso.
 - **31 clubes da Europa** entram no jogo: Newcastle e Aston Villa (Inglaterra); Real Madrid, Barcelona, Atlético de Madrid, Athletic Bilbao e Villarreal (Espanha); Inter, Milan, Juventus, Napoli, Roma e Atalanta (Itália); Bayern, Dortmund, Leverkusen e RB Leipzig (Alemanha); PSG, Olympique de Marselha, Monaco e Lyon (França); Benfica, Porto e Sporting (Portugal); Ajax, PSV e Feyenoord (Holanda); Celtic e Rangers (Escócia); Galatasaray e Fenerbahçe (Turquia). Overall na régua da Premier, elencos do Transfermarkt em 06/12.
