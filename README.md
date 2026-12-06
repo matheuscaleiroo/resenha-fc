@@ -31,7 +31,7 @@ Pra testar o offline: `python -m http.server` na pasta e abrir http://localhost:
 
 ## Desenvolvimento
 - `node test.js`: testa as regras (repetidos, reserva, simulação, bots).
-- `node tools/atualizar-elencos.js [g12|big6|brasil]`: baixa elencos e escudos atuais do Transfermarkt e gera `data.js` (G12), `data-big6.js` (Big Six) e/ou `data-brasil.js` (o resto da Série A e os rebaixados).
+- `node tools/atualizar-elencos.js [g12|big6|brasil|europa]`: baixa elencos e escudos atuais do Transfermarkt e gera `data.js` (G12), `data-big6.js` (Big Six) e/ou `data-brasil.js` (o resto da Série A e os rebaixados) e/ou `data-europa.js` (os clubes da Europa da Superliga).
 - `node tools/balanceamento.js [n]`: joga milhares de drafts e partidas sem tela e compara o balanceamento dos modos (vitória dos bots, gols, zebras, repetidos).
 - Decisões, erros e o que não foi testado: [DECISOES.md](DECISOES.md). Plano mobile: [PLANO-MOBILE.md](PLANO-MOBILE.md).
 

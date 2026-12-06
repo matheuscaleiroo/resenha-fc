@@ -1,5 +1,5 @@
 // Gera os arquivos de elenco (data.js, data-big6.js) e escudos/ a partir do elenco atual no Transfermarkt.
-// Uso: node tools/atualizar-elencos.js [g12|big6|brasil]   (Node 18+; sem argumento, atualiza todos)
+// Uso: node tools/atualizar-elencos.js [g12|big6|brasil|europa]   (Node 18+; sem argumento, atualiza todos)
 // Cada modo tem o próprio arquivo, pra atualizar um não mexer no outro.
 const fs = require('fs');
 const path = require('path');
@@ -55,6 +55,43 @@ const MODOS = {
       [17776, 'CHA', 'Chapecoense', '#00843D'],
     ],
   },
+  // v1.10: clubes da Europa pro modo Superliga (o 5º campo é o país, vira os grupos do seletor)
+  europa: {
+    arquivo: 'data-europa.js', constante: 'CLUBES_EU', descricao: 'os grandes da Europa (fora o Big Six)', regua: 'premier',
+    clubes: [
+      [762, 'NEW', 'Newcastle', '#241F20', 'Inglaterra'],
+      [405, 'AVL', 'Aston Villa', '#670E36', 'Inglaterra'],
+      [418, 'RMA', 'Real Madrid', '#f4f4f4', 'Espanha'],
+      [131, 'BAR', 'Barcelona', '#A50044', 'Espanha'],
+      [13, 'ATM', 'Atlético de Madrid', '#CB3524', 'Espanha'],
+      [621, 'ATH', 'Athletic Bilbao', '#EE2523', 'Espanha'],
+      [1050, 'VLR', 'Villarreal', '#FFE667', 'Espanha'],
+      [46, 'INM', 'Inter de Milão', '#0068A8', 'Itália'],
+      [5, 'MIL', 'Milan', '#FB090B', 'Itália'],
+      [506, 'JVS', 'Juventus', '#111111', 'Itália'],
+      [6195, 'NAP', 'Napoli', '#12A0D7', 'Itália'],
+      [12, 'ROM', 'Roma', '#8E1F2F', 'Itália'],
+      [800, 'ATA', 'Atalanta', '#1E71B8', 'Itália'],
+      [27, 'BAY', 'Bayern de Munique', '#DC052D', 'Alemanha'],
+      [16, 'BVB', 'Borussia Dortmund', '#FDE100', 'Alemanha'],
+      [15, 'LEV', 'Bayer Leverkusen', '#E32221', 'Alemanha'],
+      [23826, 'RBL', 'RB Leipzig', '#DD0741', 'Alemanha'],
+      [583, 'PSG', 'Paris Saint-Germain', '#004170', 'França'],
+      [244, 'OLM', 'Olympique de Marselha', '#2FAEE0', 'França'],
+      [162, 'MON', 'Monaco', '#E7192D', 'França'],
+      [1041, 'LYO', 'Lyon', '#1A3D8F', 'França'],
+      [294, 'BEN', 'Benfica', '#E83030', 'Portugal'],
+      [720, 'POR', 'Porto', '#00428C', 'Portugal'],
+      [336, 'SCP', 'Sporting', '#008057', 'Portugal'],
+      [610, 'AJA', 'Ajax', '#D2122E', 'Holanda'],
+      [383, 'PSV', 'PSV', '#ED1C24', 'Holanda'],
+      [234, 'FEY', 'Feyenoord', '#D80027', 'Holanda'],
+      [371, 'CEL', 'Celtic', '#018749', 'Escócia'],
+      [124, 'RAN', 'Rangers', '#1B458F', 'Escócia'],
+      [141, 'GAL', 'Galatasaray', '#A90432', 'Turquia'],
+      [36, 'FEN', 'Fenerbahçe', '#163962', 'Turquia'],
+    ],
+  },
 };
 
 const POSICAO = {
@@ -83,6 +120,10 @@ const AJUSTES = {
   // Big Six: veterano e goleiro de elite (o mercado paga pouco por goleiro e por quem passou dos 30)
   'LIV:Virgil van Dijk': 87, 'LIV:Alisson': 86, 'MCI:Gianluigi Donnarumma': 87, 'CHE:Emiliano Martínez': 84,
   'MUN:Bruno Fernandes': 87, 'TOT:Andrew Robertson': 80,
+  // Europa (v1.10): mesmo motivo
+  'RMA:Thibaut Courtois': 88, 'RMA:Antonio Rüdiger': 82, 'ATM:Jan Oblak': 85, 'ATM:Koke': 80, 'MIL:Mike Maignan': 85,
+  'MIL:Luka Modrić': 84, 'NAP:Kevin De Bruyne': 86, 'ROM:Paulo Dybala': 81, 'BAY:Manuel Neuer': 84,
+  'AJA:Marc-André ter Stegen': 82, 'FEN:Ederson': 83, 'INM:Henrikh Mkhitaryan': 80, 'GAL:İlkay Gündoğan': 80,
 };
 
 const veterano = idade => Math.min(Math.max(idade - 29, 0) * 0.8, 6);
@@ -134,13 +175,13 @@ async function gerar(modo) {
   const { arquivo, constante, descricao, clubes } = MODOS[modo];
   regua = REGUAS[MODOS[modo].regua || 'brasil'];
   const blocos = [];
-  for (const [id, sigla, nome, bg] of clubes) {
+  for (const [id, sigla, nome, bg, pais] of clubes) {
     siglaAtual = sigla;
     const { titulo, total, escolhidos } = await elenco(id, sigla);
     await escudo(id, sigla);
     console.log(`${sigla} ← "${titulo}": ${total} no elenco, ${escolhidos.length} no jogo`);
     const linhas = escolhidos.map(j => `    ${j.pos} ${overall(j.euros, j.idade, j.nome)} ${j.nome}`).join('\n');
-    blocos.push(`  { id: '${sigla}', nome: '${nome}', bg: '${bg}', elenco: \`\n${linhas}\` },`);
+    blocos.push(`  { id: '${sigla}', nome: '${nome}', bg: '${bg}',${pais ? ` pais: '${pais}',` : ''} elenco: \`\n${linhas}\` },`);
   }
   const hoje = new Date().toISOString().slice(0, 10);
   fs.writeFileSync(path.join(RAIZ, arquivo), `// GERADO por tools/atualizar-elencos.js ${modo} em ${hoje} (elencos do Transfermarkt): ${descricao}.

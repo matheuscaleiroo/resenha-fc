@@ -2,6 +2,11 @@
 
 Resumo do que mudou em cada versão, pra quem joga (não é o histórico técnico — isso fica no `DECISOES.md`).
 
+## 1.10 — 2026-12-06
+- **Modo Superliga**, no menu: você monta a liga com **de 12 a 20 clubes**, escolhidos entre todos os do jogo, separados por país. O botão **🎲 Sortear** escolhe todos de uma vez, ao acaso.
+- **31 clubes da Europa** entram no jogo: Newcastle e Aston Villa (Inglaterra); Real Madrid, Barcelona, Atlético de Madrid, Athletic Bilbao e Villarreal (Espanha); Inter, Milan, Juventus, Napoli, Roma e Atalanta (Itália); Bayern, Dortmund, Leverkusen e RB Leipzig (Alemanha); PSG, Olympique de Marselha, Monaco e Lyon (França); Benfica, Porto e Sporting (Portugal); Ajax, PSV e Feyenoord (Holanda); Celtic e Rangers (Escócia); Galatasaray e Fenerbahçe (Turquia). Overall na régua da Premier, elencos do Transfermarkt em 06/12.
+- O personalizado do G12 e do Brasileirão também mostra os clubes por país e já tem os europeus.
+
 ## 1.9 — 2026-12-04
 - **Tática nova**: o painel de reservas saiu. Agora você toca num jogador (do campo ou do banco), a carta dele fica pulsando, e toca onde ele vai jogar: os dois trocam de lugar. Dá pra mexer em qualquer um, inclusive mandar titular pro banco.
 - Com um jogador escolhido, cada posição mostra na hora quanto ele ficaria ali (verde = posição dele, laranja = perde pouco, vermelho = perde muito) e como fica o OVR do time. Uma faixa no topo mostra o valor dele em cada posição. No às cegas aparece só a perda.

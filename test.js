@@ -92,6 +92,7 @@ assert(vitorias > 1500, `forte venceu só ${vitorias}/2000`);
 eval(require('fs').readFileSync(__dirname + '/data.js', 'utf8').replace('const CLUBES', 'globalThis.CLUBES'));
 eval(fs.readFileSync(__dirname + '/data-big6.js', 'utf8').replace('const CLUBES_BIG6', 'globalThis.CLUBES_BIG6'));
 eval(fs.readFileSync(__dirname + '/data-brasil.js', 'utf8').replace('const CLUBES_BR', 'globalThis.CLUBES_BR'));
+eval(fs.readFileSync(__dirname + '/data-europa.js', 'utf8').replace('const CLUBES_EU', 'globalThis.CLUBES_EU'));
 
 // online.js é script clássico (sem require/import): expõe as funções puras como globais, que é o
 // que ele espera encontrar (CLUBES, novoTime, RES etc. já são globais pelas linhas acima/por L).
@@ -170,8 +171,9 @@ assert.equal(L.taticaDoBot(melhor, [melhor, base]), 'ofensivo');
 assert.equal(L.taticaDoBot(pior, [pior, base]), 'defensivo');
 
 // elencos (G12 e Big Six): posições válidas, overall dentro da régua, ids únicos no jogo todo, e
-// gente suficiente em cada posição pra qualquer formação (o Big Six tira 2 por clube)
-const todosClubes = [...CLUBES, ...CLUBES_BIG6, ...CLUBES_BR];
+// gente suficiente em cada posição pra qualquer formação (o Big Six tira 2 por clube; nenhuma formação usa
+// mais de 2 LAT, e o Milan de 3 zagueiros só tem 2)
+const todosClubes = [...CLUBES, ...CLUBES_BIG6, ...CLUBES_BR, ...CLUBES_EU];
 assert.equal(new Set(todosClubes.map(c => c.id)).size, todosClubes.length, 'sigla de clube repetida entre os modos');
 const todosIds = todosClubes.flatMap(c => c.jogadores.map(j => j.id));
 assert.equal(new Set(todosIds).size, todosIds.length, 'jogador repetido (mesmo id) em algum elenco');
@@ -186,7 +188,7 @@ for (const c of todosClubes) {
     assert(require('fs').existsSync(__dirname + '/' + c.escudo), `${c.id}: escudo não existe`);
   }
   const n = pos => c.jogadores.filter(j => j.pos === pos).length;
-  assert(n('GOL') >= 2 && n('LAT') >= 3 && n('ZAG') >= 3 && n('MEI') >= 4 && n('ATA') >= 4, `${c.id}: elenco curto numa posição`);
+  assert(n('GOL') >= 2 && n('LAT') >= 2 && n('ZAG') >= 3 && n('MEI') >= 4 && n('ATA') >= 4, `${c.id}: elenco curto numa posição`);
 }
 
 // Big Six (online.js): 6 clubes × 2 escolhas = 12 slots; bot nunca pega o mesmo jogador duas vezes no
@@ -280,6 +282,15 @@ assert.ok(!['BOT', 'INT', 'REM', 'CHA'].some(id => ids20.includes(id)), 'rebaixa
 assert.ok(['NOV', 'JUV', 'VIL', 'FOR'].every(id => ids20.includes(id)), 'faltou quem subiu');
 const doGrupo = O.GRUPOS_CLUBES.flatMap(g => g.ids);
 assert.deepStrictEqual(doGrupo.slice().sort(), Object.keys(O.CLUBE).sort(), 'grupos do personalizado devem ter todos os clubes, uma vez');
+assert.equal(CLUBES_EU.length, 31, 'data-europa.js: 31 clubes');
+assert.ok(CLUBES_EU.every(c => c.pais), 'clube europeu sem país');
+assert.equal(O.MODOS.superliga.clubes.length, Object.keys(O.CLUBE).length, 'Superliga sorteia entre todos os clubes do jogo');
+for (const n of [12, 20]) for (const nivel of Object.keys(L.NIVEIS)) {
+  const ordem = Object.keys(O.CLUBE).sort(() => Math.random() - 0.5).slice(0, n);
+  const { t, picks: ps } = O.draftarBotOnline({ nome: 'B', bot: nivel }, ordem, '4-3-3');
+  assert(t.escalacao.length === n && t.escalacao.every(Boolean), `Superliga ${n} ${nivel}: slot vazio`);
+  assert.deepStrictEqual(O.timeDaSala({ nome: 'B', picks: ps }, '4-3-3', 'superliga', ordem).escalacao.map(x => x.id), t.escalacao.map(x => x.id));
+}
 assert.equal(O.vazioDe(CLUBES.map(c => c.id)), 50, 'vazio do G12 continua 50');
 assert.equal(O.MODOS.g12.vazio, 50);
 assert.ok(O.MODOS.big6.vazio > 55 && O.MODOS.brasileirao.vazio < 50, JSON.stringify([O.MODOS.big6.vazio, O.MODOS.brasileirao.vazio]));

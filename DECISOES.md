@@ -251,3 +251,17 @@ ode.exe' test.js` (PowerShell). Atualizar elencos e escudos: `node tools/atualiz
 - `node test.js`: `trocar` (reserva no gol com a penalidade certa), `aplicarPosicoes` reproduz a escalação, cobre buraco, e recusa gravação com jogador faltando, repetido ou de fora sem mexer no time.
 - Edge headless em 390px: local com 20 e 15 clubes (toca no reserva → 1 carta pulsando e as prévias → toca no titular → trocaram; nada pulsando depois), também às cegas no tema Noite (só perdas na faixa e nas cartas); online com Firebase falso (troca mantida depois de mudar a postura, `posicoes` gravado na sala e usado por `montarTimesOnline` nos jogos). Nenhum erro de JS.
 - **Não testado**: no celular de verdade (toque, rolagem com a faixa presa no topo), Firebase de verdade.
+
+## Sessão 17: v1.10 — modo Superliga, 31 clubes da Europa
+63. **Superliga** (`MODOS.superliga`): o personalizado puro. `livre: true` = sem padrão; a escolha começa vazia com 20 rodadas (`escolhaDe`), e `telaClubes` esconde os cartões Padrão/Personalizado. De 12 a 20 clubes (`faixa`), escolhidos entre **todos** os do jogo (`clubes: Object.values(CLUBE)`). Botão "🎲 Sortear N" troca a lista inteira por N clubes ao acaso; a pessoa escolheu só o sorteio geral (não por país). Online não mudou: a sala já guarda `modo` e `clubesOrdem`. Nome escolhido pela pessoa entre MUNDIAL, SUPERLIGA, VELHO CONTINENTE e RESENHA CUP. Bandeira `eu` em SVG (12 estrelas).
+64. **31 clubes da Europa em `data-europa.js`** (`CLUBES_EU`, modo `europa` do script, régua da Premier), com `pais` em cada clube. Os 31 ids do Transfermarkt conferidos pelo título da página na geração (06/12). Siglas sem colidir: Juventus = JVS (JUV é o Juventude), Villarreal = VLR (VIL é o Vila Nova), Inter = INM (INT é o Internacional), Marselha = OLM, Sporting = SCP. `AJUSTES` pra veterano e goleiro de elite, mesmo motivo do Big Six: Courtois 88, Oblak 85, Maignan 85, Neuer 84, Ter Stegen 82, Ederson 83, Modrić 84, De Bruyne 86, Rüdiger 82, Koke 80, Dybala 81, Mkhitaryan 80, Gündoğan 80.
+65. **`GRUPOS_CLUBES` por país**: Brasil · Série A 2027, Brasil · rebaixados, e um grupo por país europeu (Inglaterra = Big Six + Newcastle e Aston Villa). Vale também pro personalizado do G12 e do Brasileirão.
+66. **Teste de elenco**: o mínimo de laterais caiu de 3 pra 2. O Milan joga com 3 zagueiros e o Transfermarkt só lista 2 laterais (os alas aparecem como meias); nenhuma formação usa mais de 2.
+
+67. **Menu 2 × 2 no celular** (revisão da decisão 25, que deixava os modos sempre em linha): com 4 modos, em 390px "SÉRIE A" e "SUPERLIGA" ficavam cortados. Acima de 480px continua em linha.
+
+## Verificado (sessão 17)
+- `node test.js`: 31 clubes com país, elencos válidos (posição, overall, escudo, ids únicos no jogo todo), grupos cobrindo os 67 clubes uma vez, bots preenchendo Superliga de 12 e 20 clubes misturados e `timeDaSala` reconstruindo.
+- `node tools/balanceamento.js 400` com `sl20` (20 clubes de todo o jogo). Bot contra humano esperto/casual no mesmo patamar do br20; grupo de 4 casuais: buracos 14,6 → 0,14 depois da reserva, diferença entre o melhor e o pior 4,4 (br20 3,5), zebra 18%.
+- Edge headless (puppeteer-core) em 390px: menu 2 × 2 sem rolagem lateral, Superliga → Local → seletor sem Padrão, 20 rodadas e 0 marcados, grupos por país, 15 → "🎲 Sortear 15" marca 15 → Continuar leva ao setup da Superliga com 15 clubes. Sem erro de JS.
+- **Não testado**: partida da Superliga inteira no navegador (a lógica foi pelo test.js e pelo balanceamento), online contra o Firebase de verdade, 1280px.

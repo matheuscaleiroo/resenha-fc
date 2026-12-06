@@ -166,8 +166,9 @@
   .premio { text-align: center; font: .7rem/1.8 var(--pixel); color: var(--accent); }
   .premio:empty { display: none; }
   .copy { margin: auto 0 0; padding-top: 22px; font-size: clamp(.5rem, 1.1vw, .65rem); line-height: 1.9; text-shadow: 2px 2px 0 #0a2a0a; }
-  @media (max-width: 480px) {   /* continua em linha no celular: só encolhe */
-    .menu-opcoes .op { padding: 13px 6px 11px 18px; }
+  @media (max-width: 480px) {   /* com 4 modos (v1.10), no celular vira 2 × 2 */
+    .menu-opcoes { flex-wrap: wrap; }
+    .menu-opcoes .op { padding: 13px 6px 11px 18px; flex-basis: calc(50% - 8px); }
     .menu-opcoes .op::before { left: 5px; top: 14px; }
     .hud { padding-right: 56px; }
   }
@@ -382,12 +383,12 @@
   // Versão do jogo: único lugar onde ela é escrita. Aparece no canto da tela e vai no ?v= de cada
   // script — sem isso o navegador reaproveita o .js velho do cache por até 10 min (GitHub Pages manda
   // max-age=600) mesmo com este index.html novo. test.js confere que bate com o topo do CHANGELOG.md.
-  const VERSAO = '1.9';
+  const VERSAO = '1.10';
   try {
     const t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t;
     const g = localStorage.getItem('gramado'); if (g) document.documentElement.dataset.gramado = g;   // gramado da loja
   } catch {}
-  ['data.js', 'data-big6.js', 'data-brasil.js', 'logic.js', 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js',
+  ['data.js', 'data-big6.js', 'data-brasil.js', 'data-europa.js', 'logic.js', 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js',
    'https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js', 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js', 'firebase-config.js', 'online.js', 'cassino.js', 'app.js']
     .forEach(src => {
       const s = document.createElement('script');

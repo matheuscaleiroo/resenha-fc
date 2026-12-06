@@ -105,6 +105,8 @@ const cabecalhoRodada = () =>
 const BANDEIRAS = {
   br: '<rect width="28" height="20" fill="#009c3b"/><path d="M14 2.5 25.5 10 14 17.5 2.5 10z" fill="#ffdf00"/><circle cx="14" cy="10" r="4.3" fill="#002776"/>',
   eng: '<rect width="28" height="20" fill="#fff"/><rect x="11.5" width="5" height="20" fill="#ce1124"/><rect y="7.5" width="28" height="5" fill="#ce1124"/>',
+  eu: '<rect width="28" height="20" fill="#003399"/>' + Array.from({ length: 12 }, (_, k) =>
+    `<circle cx="${(14 + 6 * Math.sin(k * Math.PI / 6)).toFixed(1)}" cy="${(10 - 6 * Math.cos(k * Math.PI / 6)).toFixed(1)}" r="1" fill="#ffcc00"/>`).join(''),
 };
 const bandeira = cod => `<svg class="bandeira" viewBox="0 0 28 20" aria-hidden="true">${BANDEIRAS[cod]}</svg>`;
 const mini = id => `<img class="mini" src="${CLUBE[id].escudo}" alt="${CLUBE[id].nome}" title="${CLUBE[id].nome}">`;
@@ -215,6 +217,7 @@ function telaMenu() {
       <button class="op ativo" onclick="telaModo('g12')"><b>${bandeira('br')}<span>G12</span></b><small>12 grandes do Brasil · 1 por clube</small></button>
       <button class="op" onclick="telaModo('brasileirao')"><b>${bandeira('br')}<span>SÉRIE A</span></b><small>Brasileirão 2027 · 20 clubes ou de 12 a 20</small></button>
       <button class="op" onclick="telaModo('big6')"><b>${bandeira('eng')}<span>BIG SIX</span></b><small>6 grandes da Inglaterra · 2 por clube</small></button>
+      <button class="op" onclick="telaModo('superliga')"><b>${bandeira('eu')}<span>SUPERLIGA</span></b><small>Brasil e Europa · de 12 a 20 clubes</small></button>
     </nav>
     <div class="menu-extra">
       <button class="link-novidades" onclick="telaConta()">${CONTA.perfil ? `👤 ${esc(CONTA.perfil.nome)} · 🪙 ${CONTA.perfil.moedasLocal} · 💎 ${CONTA.perfil.moedasOnline}` : '👤 ENTRAR / CRIAR CONTA'}</button>
@@ -438,7 +441,8 @@ function telaModo(modo = S.modo) {
 // guardada enquanto a página estiver aberta.
 const ESCOLHA = {};
 const faixaDe = m => m.faixa ?? [m.clubes.length, m.clubes.length];
-const escolhaDe = modo => (ESCOLHA[modo] ??= { rodadas: modoDe(modo).clubes.length, lista: null });
+const escolhaDe = modo => (ESCOLHA[modo] ??= modoDe(modo).livre ? { rodadas: faixaDe(modoDe(modo))[1], lista: [] }
+  : { rodadas: modoDe(modo).clubes.length, lista: null });
 const clubesDoJogo = modo => (escolhaDe(modo).lista ?? modoDe(modo).clubes.map(c => c.id)).slice();
 const reservasTxt = n => { const r = n * modoDe(SO.modo).porClube - RES; return `11 titulares + ${r} ${r > 1 ? 'reservas' : 'reserva'}`; };
 
@@ -457,18 +461,19 @@ function telaClubes(destino) {
   <section class="tela">
     <button class="voltar" onclick="${destino === 'local' ? 'telaModo()' : 'telaOnlineMenu()'}">← ${destino === 'local' ? m.nome : 'Online'}</button>
     <h2>${bandeira(m.bandeira)} ${m.nome} · Quais clubes?</h2>
-    <div class="modos">
+    ${m.livre ? '' : `<div class="modos">
       <button class="modo${lista ? '' : ' sel'}" aria-pressed="${!lista}" onclick="escolhaDe(SO.modo).lista = null; telaClubes('${destino}')">
         <h2>${lista ? '' : '✓ '}Padrão</h2><p>${m.clubes.length} clubes (${reservasTxt(m.clubes.length)}): ${m.clubes.map(c => c.nome).join(', ')}.</p></button>
       <button class="modo${lista ? ' sel' : ''}" aria-pressed="${!!lista}" onclick="personalizarClubes('${destino}')">
-        <h2>${lista ? '✓ ' : ''}Personalizado</h2><p>Você escolhe ${faixaDe(m)[0] < faixaDe(m)[1] ? `quantos clubes quer (de ${faixaDe(m)[0]} a ${faixaDe(m)[1]}) e quais` : `os ${e.rodadas} clubes`}, entre todos os do jogo: Série A, rebaixados e o resto do mundo.</p></button>
-    </div>
+        <h2>${lista ? '✓ ' : ''}Personalizado</h2><p>Você escolhe ${faixaDe(m)[0] < faixaDe(m)[1] ? `quantos clubes quer (de ${faixaDe(m)[0]} a ${faixaDe(m)[1]}) e quais` : `os ${e.rodadas} clubes`}, entre todos os do jogo: clubes do Brasil e da Europa.</p></button>
+    </div>`}
     ${lista ? `
       ${faixaDe(m)[0] < faixaDe(m)[1] ? `<h3>Quantos clubes <small class="dica">(${reservasTxt(e.rodadas)})</small></h3>
       <div class="formacoes">${Array.from({ length: faixaDe(m)[1] - faixaDe(m)[0] + 1 }, (_, k) => faixaDe(m)[0] + k).map(n =>
         `<button class="btn${n === e.rodadas ? '' : ' sec'}" aria-pressed="${n === e.rodadas}" onclick="escolherRodadas(${n}, '${destino}')">${n}</button>`).join('')}</div>` : ''}
       <p class="contador"><b>${lista.length}/${e.rodadas}</b> clubes marcados</p>
       <div class="acoes">
+        ${m.livre ? `<button class="btn sec" onclick="sortearClubes('${destino}')">🎲 Sortear ${e.rodadas}</button>` : ''}
         <button class="btn sec" onclick="completarClubes('${destino}')" ${cheio ? 'disabled' : ''}>🎲 Completar sorteando</button>
         <button class="btn sec" onclick="escolhaDe(SO.modo).lista = []; telaClubes('${destino}')" ${lista.length ? '' : 'disabled'}>Limpar</button>
       </div>
@@ -491,6 +496,11 @@ function personalizarClubes(destino) {
 function marcarClube(id, destino) {
   const e = escolhaDe(SO.modo);
   e.lista = e.lista.includes(id) ? e.lista.filter(x => x !== id) : e.lista.length < e.rodadas ? [...e.lista, id] : e.lista;
+  telaClubes(destino);
+}
+function sortearClubes(destino) {
+  const e = escolhaDe(SO.modo);
+  e.lista = embaralhar(Object.keys(CLUBE)).slice(0, e.rodadas);
   telaClubes(destino);
 }
 function completarClubes(destino) {

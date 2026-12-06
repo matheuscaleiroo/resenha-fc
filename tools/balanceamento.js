@@ -11,6 +11,7 @@ const raiz = path.join(__dirname, '..');
 eval(fs.readFileSync(path.join(raiz, 'data.js'), 'utf8').replace('const CLUBES', 'globalThis.CLUBES'));
 eval(fs.readFileSync(path.join(raiz, 'data-big6.js'), 'utf8').replace('const CLUBES_BIG6', 'globalThis.CLUBES_BIG6'));
 eval(fs.readFileSync(path.join(raiz, 'data-brasil.js'), 'utf8').replace('const CLUBES_BR', 'globalThis.CLUBES_BR'));
+eval(fs.readFileSync(path.join(raiz, 'data-europa.js'), 'utf8').replace('const CLUBES_EU', 'globalThis.CLUBES_EU'));
 Object.assign(global, { RES: L.RES, NIVEIS: L.NIVEIS, novoTime: L.novoTime, embaralharCom: L.embaralharCom, escolhaDoBot: L.escolhaDoBot });
 global.localStorage = { getItem: () => null, setItem() {} };
 const O = require('../online.js');
@@ -22,8 +23,8 @@ const pct = x => `${(100 * x).toFixed(0)}%`.padStart(4);
 
 // participantes: [{ nome, cabeca: nível usado pra escolher, bot: nível do bônus ou null }]
 // cen = [modo, rodadas]: o Brasileirão roda com 20 (11 + 9 reservas) e com 15 (11 + 4, 5 clubes sorteados ficam de fora)
-const CENARIOS = [['g12', 12], ['big6', 6], ['brasileirao', 20], ['brasileirao', 15]];
-const rotulo = ([m, n]) => (m === 'brasileirao' ? `br${n}` : m).padEnd(4);
+const CENARIOS = [['g12', 12], ['big6', 6], ['brasileirao', 20], ['brasileirao', 15], ['superliga', 20]];
+const rotulo = ([m, n]) => (m === 'brasileirao' ? `br${n}` : m === 'superliga' ? `sl${n}` : m).padEnd(4);
 function draft([modo, rodadas], participantes, formacao) {
   const { clubes, porClube } = O.MODOS[modo];
   const ordem = embaralhar(clubes).slice(0, rodadas);

@@ -11,7 +11,7 @@
 // e times mais desiguais nas simulações de tools/balanceamento.js). Então fica à mesma distância da média.
 // v1.8: o vazio sai dos clubes que vão pra roleta (padrão ou personalizado), sempre à mesma distância da média do G12.
 const mediaOvr = cs => { const o = cs.flatMap(c => c.jogadores.map(j => j.ovr)); return o.reduce((a, b) => a + b, 0) / o.length; };
-const CLUBE = Object.fromEntries([...CLUBES, ...CLUBES_BIG6, ...CLUBES_BR].map(c => [c.id, c]));
+const CLUBE = Object.fromEntries([...CLUBES, ...CLUBES_BIG6, ...CLUBES_BR, ...CLUBES_EU].map(c => [c.id, c]));
 const vazioDe = ids => Math.round(50 + mediaOvr(ids.map(id => CLUBE[id])) - mediaOvr(CLUBES));
 const REBAIXADOS_2026 = ['BOT', 'INT', 'REM', 'CHA'];
 const SERIE_A_2027 = [...CLUBES, ...CLUBES_BR].filter(c => !REBAIXADOS_2026.includes(c.id));
@@ -24,14 +24,19 @@ const MODOS = {
     resumo: 'A roleta sorteia um dos 6 grandes da Inglaterra e cada um escolhe 2 jogadores às escondidas. Repetiu? Ninguém leva.' },
   brasileirao: { nome: 'Brasileirão', clubes: SERIE_A_2027, porClube: 1, bandeira: 'br', personalizavel: true, faixa: [12, 20],
     resumo: 'Os 20 clubes da Série A 2027, 1 jogador de cada: 11 titulares e 9 reservas. No personalizado você escolhe de 12 a 20 clubes (o que passa de 11 vira reserva). Cada vaga do banco tem posição, de acordo com a formação.' },
+  // v1.10: livre = só tem a lista escolhida (sem padrão); clubes = todos do jogo, de onde sai o sorteio.
+  superliga: { nome: 'Superliga', clubes: Object.values(CLUBE), porClube: 1, bandeira: 'eu', personalizavel: true, livre: true, faixa: [12, 20],
+    resumo: 'Você monta a liga: de 12 a 20 clubes do Brasil e da Europa, 1 jogador de cada (o que passa de 11 vira reserva).' },
 };
 Object.values(MODOS).forEach(m => { m.vazio = vazioDe(m.clubes.map(c => c.id)); });
 const modoDe = id => MODOS[id] || MODOS.g12;   // sala criada antes da 1.5 não tem modo: era G12
-// Seletor do modo personalizado: todos os clubes do jogo, em grupos.
+// Seletor do modo personalizado: todos os clubes do jogo, por país (v1.10).
+const DICA_EUROPA = 'Overall na régua da Premier, mais alto que o dos brasileiros.';
 const GRUPOS_CLUBES = [
-  { nome: 'Série A 2027', ids: SERIE_A_2027.map(c => c.id) },
-  { nome: 'Rebaixados em 2026', ids: REBAIXADOS_2026 },
-  { nome: 'Resto do mundo', ids: CLUBES_BIG6.map(c => c.id), dica: 'Overall na régua da Premier, mais alto que o dos brasileiros.' },
+  { nome: 'Brasil · Série A 2027', ids: SERIE_A_2027.map(c => c.id) },
+  { nome: 'Brasil · rebaixados em 2026', ids: REBAIXADOS_2026 },
+  ...[...new Set(CLUBES_EU.map(c => c.pais))].map(pais => ({ nome: pais, dica: DICA_EUROPA,
+    ids: [...(pais === 'Inglaterra' ? CLUBES_BIG6 : []), ...CLUBES_EU.filter(c => c.pais === pais)].map(c => c.id) })),
 ];
 // Reservas = escolhas além dos 11 titulares (G12 e Big Six: 1; Brasileirão: 4 ou 9).
 const reservasDe = (clubesOrdem, modo) => clubesOrdem.length * modoDe(modo).porClube - RES;
